@@ -1,0 +1,5 @@
+{
+  "scripts": {
+    "test:ui": "playwright test ui"
+  }
+}

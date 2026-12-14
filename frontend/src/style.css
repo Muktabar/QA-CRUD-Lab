@@ -441,3 +441,26 @@ input {
 #employee-modal.is-open {
   display: flex;
 }
+
+/* Frontend/backend integration states */
+.status-message {
+  min-height: 0;
+  margin: 0;
+  font-size: 0.9rem;
+}
+.status-message.error,
+.status-message.success {
+  margin: 0 0 1rem;
+  padding: 0.75rem 1rem;
+  border-radius: 8px;
+}
+.status-message.error {
+  color: #9f2424;
+  background: #fff0f0;
+  border: 1px solid #f3caca;
+}
+.status-message.success {
+  color: #176b3a;
+  background: #edfff3;
+  border: 1px solid #bce8cb;
+}

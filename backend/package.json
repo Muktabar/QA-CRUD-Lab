@@ -3,13 +3,14 @@
   "version": "1.0.0",
   "private": true,
   "type": "module",
-"scripts": {
-  "dev": "tsx watch src/server.ts",
-  "build": "tsc",
-  "start": "node dist/server.js",
-  "typecheck": "tsc --noEmit",
-  "db:migrate": "node scripts/migrate.mjs"
-},
+  "scripts": {
+    "dev": "tsx watch src/server.ts",
+    "build": "tsc",
+    "start": "node dist/server.js",
+    "typecheck": "tsc --noEmit",
+    "db:migrate": "node scripts/migrate.mjs",
+    "dev:test": "cross-env DOTENV_CONFIG_PATH=.env.test tsx watch src/server.ts"
+  },
   "dependencies": {
     "dotenv": "^17.2.3",
     "express": "^5.1.0",
@@ -19,6 +20,7 @@
     "@types/express": "^5.0.5",
     "@types/node": "^24.10.1",
     "@types/pg": "^8.15.6",
+    "cross-env": "^10.1.0",
     "node-pg-migrate": "^9.0.1",
     "tsx": "^4.20.6",
     "typescript": "^5.9.3"

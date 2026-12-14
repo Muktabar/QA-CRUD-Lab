@@ -32,7 +32,7 @@ export async function getEmployees(req: Request, res: Response): Promise<void> {
   const name = req.query.name;
 
   if (name !== undefined && typeof name !== "string") {
-    res.status(400).json({ error: "Name search must be a string." });
+res.status(400).json({ error: "Search term must be a string." });
     return;
   }
 

@@ -9,7 +9,9 @@
     "test:api": "playwright test api",
     "test:db": "playwright test database",
     "test:infra": "cross-env RUN_INFRA_TESTS=true playwright test database/infra.spec.ts",
-    "report": "playwright show-report"
+    "report": "playwright show-report",
+    "test:ui": "playwright test ui",
+    "test:e2e": "playwright test e2e"
   },
   "devDependencies": {
     "@playwright/test": "^1.58.2",

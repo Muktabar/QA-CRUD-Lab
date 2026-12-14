@@ -12,7 +12,7 @@ const EMPLOYEE_COLUMNS = `
   updated_at
 `;
 
-export async function findEmployees(name: string | null) {
+export async function findEmployees(searchTerm: string | null) {
   const result = await pool.query(
     `
     SELECT ${EMPLOYEE_COLUMNS}
@@ -21,13 +21,16 @@ export async function findEmployees(name: string | null) {
       $1::text IS NULL
       OR first_name ILIKE '%' || $1 || '%'
       OR last_name ILIKE '%' || $1 || '%'
+      OR email ILIKE '%' || $1 || '%'
+      OR id::text = LOWER($1)
     )
     ORDER BY created_at DESC, id ASC
     `,
-    [name],
+    [searchTerm],
   );
   return result.rows;
 }
+
 
 export async function findEmployeeById(id: string) {
   const result = await pool.query(
