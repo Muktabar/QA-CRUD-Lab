@@ -1,0 +1,23 @@
+{
+  "name": "qa-crud-lab-tests",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "playwright test",
+    "test:all": "cross-env RUN_INFRA_TESTS=true playwright test",
+    "test:api": "playwright test api",
+    "test:db": "playwright test database",
+    "test:infra": "cross-env RUN_INFRA_TESTS=true playwright test database/infra.spec.ts",
+    "report": "playwright show-report"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.58.2",
+    "@types/node": "^24.10.1",
+    "@types/pg": "^8.15.6",
+    "cross-env": "^10.1.0",
+    "dotenv": "^17.2.3",
+    "pg": "^8.16.3",
+    "typescript": "^5.9.3"
+  }
+}
