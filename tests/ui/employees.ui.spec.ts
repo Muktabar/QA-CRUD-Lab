@@ -1,11 +1,8 @@
 import { test, expect, request as playwrightRequest, type Page, type APIRequestContext } from "@playwright/test";
 import { randomUUID } from "node:crypto";
-import dotenv from "dotenv";
 import { Pool } from "pg";
 import { createEmployee, deleteEmployeeIfPresent } from "../helpers/api.js";
 import { makeEmployee, type EmployeeInput } from "../helpers/employee.factory.js";
-
-dotenv.config();
 
 const API_BASE_URL = (process.env.BASE_URL ?? "http://127.0.0.1:3000").replace(/\/$/, "");
 const FRONTEND_URL = (process.env.FRONTEND_URL ?? "http://127.0.0.1:5173").replace(/\/$/, "");
@@ -391,7 +388,13 @@ test("FE-UI-020 - Edit opens the modal with the selected employee values", async
   const employee = await seedEmployee(request, { birthday: "1990-05-15" });
   await openDashboard(page);
   await expectEmployeeRow(page, employee.email);
-  await page.getByRole("button", { name: `Edit ${employee.first_name}` }).click();
+  const employeeRow = page.getByRole("row").filter({
+   hasText: employee.email,
+});
+
+  await employeeRow.getByRole("button", {
+   name: `Edit ${employee.first_name}`,
+}).click();
 
   await expect(page.getByRole("heading", { name: "Edit Employee" })).toBeVisible();
   await expect(page.locator("#firstName")).toHaveValue(employee.first_name);
@@ -405,7 +408,13 @@ test("FE-UI-021 - user can update an employee and the change persists", async ({
   const employee = await seedEmployee(request);
   await openDashboard(page);
   await expectEmployeeRow(page, employee.email);
-  await page.getByRole("button", { name: `Edit ${employee.first_name}` }).click();
+const employeeRow = page.getByRole("row").filter({
+  hasText: employee.email,
+});
+
+await employeeRow.getByRole("button", {
+  name: `Edit ${employee.first_name}`,
+}).click();
   await page.locator("#department").selectOption("Engineering");
   await page.getByRole("button", { name: "Save Changes" }).click();
 

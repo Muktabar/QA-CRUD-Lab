@@ -1,9 +1,6 @@
 import { test, expect, type Page, type APIRequestContext } from "@playwright/test";
-import dotenv from "dotenv";
 import pg from "pg";
 import { randomUUID } from "node:crypto";
-
-dotenv.config();
 
 const { Pool } = pg;
 
