@@ -2,7 +2,6 @@
 import type { VercelRequest, VercelResponse } from "@vercel/node";
 
 const ALLOWED_METHODS = ["GET", "POST", "PATCH", "DELETE"];
-
 const PRODUCTION_API_HOST = "qa-crud-lab-api.onrender.com";
 
 export default async function handler(
@@ -61,31 +60,53 @@ export default async function handler(
       return;
     }
 
-const incomingUrl = new URL(
-  req.url ?? "/",
-  "https://vercel.internal",
-);
+    const incomingUrl = new URL(
+      req.url ?? "/",
+      "https://vercel.internal",
+    );
 
-const apiPath = incomingUrl.pathname.replace(/^\/api\/?/, "");
+    const apiPath = incomingUrl.searchParams.get("path");
 
-const destination = new URL(
-  `/api/${apiPath}`,
-  target.origin,
-);
-
-console.log("PROXY DEBUG", {
-  method: req.method,
-  url: req.url,
-  pathname: incomingUrl.pathname,
-  apiPath,
-  destination: destination.href,
-});
-
-    const queryIndex = req.url?.indexOf("?") ?? -1;
-
-    if (queryIndex !== -1) {
-      destination.search = req.url!.slice(queryIndex);
+    if (!apiPath) {
+      res.status(400).json({
+        error: "Missing API path.",
+      });
+      return;
     }
+
+    const segments = apiPath.split("/");
+
+    if (
+      segments.some(
+        (segment) =>
+          !segment ||
+          segment === "." ||
+          segment === "..",
+      )
+    ) {
+      res.status(400).json({
+        error: "Invalid API path.",
+      });
+      return;
+    }
+
+    const destination = new URL(
+      `/api/${segments.map(encodeURIComponent).join("/")}`,
+      target.origin,
+    );
+
+    for (const [key, value] of incomingUrl.searchParams) {
+      if (key !== "path") {
+        destination.searchParams.append(key, value);
+      }
+    }
+
+    console.log("PROXY DEBUG", {
+      method: req.method,
+      apiPath,
+      destination: destination.href,
+      environment: appEnvironment,
+    });
 
     const headers = new Headers();
 
@@ -103,9 +124,12 @@ console.log("PROXY DEBUG", {
     const upstream = await fetch(destination, {
       method: req.method,
       headers,
-      body: ["GET", "HEAD"].includes(req.method ?? "")
-        ? undefined
-        : JSON.stringify(req.body),
+      body:
+        ["GET", "HEAD"].includes(req.method ?? "")
+          ? undefined
+          : req.body === undefined
+            ? undefined
+            : JSON.stringify(req.body),
     });
 
     res.status(upstream.status);
