@@ -1,0 +1,105 @@
+
+import type { VercelRequest, VercelResponse } from "@vercel/node";
+
+const ALLOWED_METHODS = ["GET", "POST", "PATCH", "DELETE"];
+
+const PRODUCTION_API_HOST = "qa-crud-lab-api.onrender.com";
+
+export default async function handler(
+  req: VercelRequest,
+  res: VercelResponse,
+): Promise<void> {
+  const apiTarget = process.env.API_TARGET;
+
+  if (!apiTarget) {
+    res.status(500).json({
+      error: "API_TARGET is not configured.",
+    });
+    return;
+  }
+
+  if (!ALLOWED_METHODS.includes(req.method ?? "")) {
+    res.setHeader("Allow", ALLOWED_METHODS.join(", "));
+    res.status(405).json({
+      error: "Method not allowed.",
+    });
+    return;
+  }
+
+  try {
+    const target = new URL(apiTarget);
+
+    if (
+      target.protocol !== "https:" ||
+      target.pathname !== "/" ||
+      target.search ||
+      target.hash ||
+      target.username ||
+      target.password
+    ) {
+      res.status(500).json({
+        error: "Invalid API_TARGET configuration.",
+      });
+      return;
+    }
+
+    if (target.hostname === PRODUCTION_API_HOST) {
+      res.status(500).json({
+        error: "Production backend target is not allowed.",
+      });
+      return;
+    }
+
+    const path = Array.isArray(req.query.path)
+      ? req.query.path
+      : [req.query.path ?? ""];
+
+    const destination = new URL(
+      `/api/${path.map(encodeURIComponent).join("/")}`,
+      target.origin,
+    );
+
+    const queryIndex = req.url?.indexOf("?") ?? -1;
+
+    if (queryIndex !== undefined && queryIndex !== -1) {
+      destination.search = req.url!.slice(queryIndex);
+    }
+
+    const headers = new Headers();
+
+    for (const key of ["content-type", "accept"]) {
+      const value = req.headers[key];
+
+      if (value) {
+        headers.set(
+          key,
+          Array.isArray(value) ? value.join(", ") : value,
+        );
+      }
+    }
+
+    const upstream = await fetch(destination, {
+      method: req.method,
+      headers,
+      body: ["GET", "HEAD"].includes(req.method ?? "")
+        ? undefined
+        : JSON.stringify(req.body),
+    });
+
+    res.status(upstream.status);
+
+    const contentType = upstream.headers.get("content-type");
+
+    if (contentType) {
+      res.setHeader("Content-Type", contentType);
+    }
+
+    res.send(Buffer.from(await upstream.arrayBuffer()));
+  } catch (error) {
+    console.error("API proxy failed:", error);
+
+    res.status(502).json({
+      error: "Backend service unavailable.",
+    });
+  }
+}
