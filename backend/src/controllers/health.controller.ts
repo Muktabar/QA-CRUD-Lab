@@ -10,10 +10,12 @@ export function getApiHealth(_req: Request, res: Response): void {
 
 export async function getDatabaseHealth(_req: Request, res: Response): Promise<void> {
   try {
-    await pool.query("SELECT 1");
+    const result = await pool.query("SELECT current_database() AS database");
+
     res.status(200).json({
       status: "OK",
       message: "PostgreSQL connection successful!",
+      database: result.rows[0].database,
     });
   } catch (error) {
     console.error("Database health check failed:", error);
@@ -23,3 +25,4 @@ export async function getDatabaseHealth(_req: Request, res: Response): Promise<v
     });
   }
 }
+
