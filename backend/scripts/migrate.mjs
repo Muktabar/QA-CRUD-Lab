@@ -20,17 +20,29 @@ for (const variable of requiredVariables) {
   }
 }
 
+if (
+  process.env.MIGRATION_ENV === "test" &&
+  !process.env.DB_NAME.toLowerCase().includes("test")
+) {
+  throw new Error(
+    `Safety stop: TEST migrations require a test database. Received: ${process.env.DB_NAME}`,
+  );
+}
+
 console.log(`Running migrations against database: ${process.env.DB_NAME}`);
 
 try {
   await runner({
-    databaseUrl: {
-      host: process.env.DB_HOST,
-      port: Number(process.env.DB_PORT),
-      database: process.env.DB_NAME,
-      user: process.env.DB_USER,
-      password: process.env.DB_PASSWORD,
-    },
+databaseUrl: {
+  host: process.env.DB_HOST,
+  port: Number(process.env.DB_PORT),
+  database: process.env.DB_NAME,
+  user: process.env.DB_USER,
+  password: process.env.DB_PASSWORD,
+  ssl: process.env.DB_SSL === "true"
+    ? { rejectUnauthorized: true }
+    : undefined,
+},
     dir: resolve("migrations"),
     migrationsTable: "pgmigrations",
     direction: "up",

@@ -9,7 +9,8 @@
     "start": "node dist/server.js",
     "typecheck": "tsc --noEmit",
     "db:migrate": "node scripts/migrate.mjs",
-    "dev:test": "cross-env DOTENV_CONFIG_PATH=.env.test tsx watch src/server.ts"
+    "dev:test": "cross-env DOTENV_CONFIG_PATH=.env.test tsx watch src/server.ts",
+    "db:migrate:test": "cross-env DOTENV_CONFIG_PATH=.env.test MIGRATION_ENV=test node scripts/migrate.mjs"
   },
   "dependencies": {
     "dotenv": "^17.2.3",

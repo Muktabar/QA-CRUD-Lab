@@ -1,7 +1,13 @@
 import { defineConfig } from "@playwright/test";
 import dotenv from "dotenv";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
 
-dotenv.config();
+const configDirectory = path.dirname(fileURLToPath(import.meta.url));
+
+dotenv.config({
+  path: path.join(configDirectory, ".env"),
+});
 
 export default defineConfig({
   testDir: ".",
