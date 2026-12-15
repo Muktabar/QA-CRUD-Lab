@@ -10,10 +10,18 @@ export default async function handler(
   res: VercelResponse,
 ): Promise<void> {
   const apiTarget = process.env.API_TARGET;
+  const appEnvironment = process.env.APP_ENV;
 
-  if (!apiTarget) {
+  if (!apiTarget || !appEnvironment) {
     res.status(500).json({
-      error: "API_TARGET is not configured.",
+      error: "API_TARGET or APP_ENV is not configured.",
+    });
+    return;
+  }
+
+  if (!["production", "test"].includes(appEnvironment)) {
+    res.status(500).json({
+      error: "Invalid APP_ENV configuration.",
     });
     return;
   }
@@ -43,9 +51,12 @@ export default async function handler(
       return;
     }
 
-    if (target.hostname === PRODUCTION_API_HOST) {
+    if (
+      appEnvironment === "test" &&
+      target.hostname === PRODUCTION_API_HOST
+    ) {
       res.status(500).json({
-        error: "Production backend target is not allowed.",
+        error: "TEST environment cannot target the Production backend.",
       });
       return;
     }
@@ -61,7 +72,7 @@ export default async function handler(
 
     const queryIndex = req.url?.indexOf("?") ?? -1;
 
-    if (queryIndex !== undefined && queryIndex !== -1) {
+    if (queryIndex !== -1) {
       destination.search = req.url!.slice(queryIndex);
     }
 
