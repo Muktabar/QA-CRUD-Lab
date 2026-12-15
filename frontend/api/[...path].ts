@@ -61,14 +61,17 @@ export default async function handler(
       return;
     }
 
-    const path = Array.isArray(req.query.path)
-      ? req.query.path
-      : [req.query.path ?? ""];
+const incomingUrl = new URL(
+  req.url ?? "/",
+  "https://vercel.internal",
+);
 
-    const destination = new URL(
-      `/api/${path.map(encodeURIComponent).join("/")}`,
-      target.origin,
-    );
+const apiPath = incomingUrl.pathname.replace(/^\/api\/?/, "");
+
+const destination = new URL(
+  `/api/${apiPath}`,
+  target.origin,
+);
 
     const queryIndex = req.url?.indexOf("?") ?? -1;
 
