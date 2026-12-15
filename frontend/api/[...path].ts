@@ -61,12 +61,6 @@ export default async function handler(
       return;
     }
 
-console.log("PROXY DEBUG", {
-  url: req.url,
-  query: req.query,
-  originalUrl: req.headers["x-original-url"],
-});
-
 const incomingUrl = new URL(
   req.url ?? "/",
   "https://vercel.internal",
@@ -78,6 +72,14 @@ const destination = new URL(
   `/api/${apiPath}`,
   target.origin,
 );
+
+console.log("PROXY DEBUG", {
+  method: req.method,
+  url: req.url,
+  pathname: incomingUrl.pathname,
+  apiPath,
+  destination: destination.href,
+});
 
     const queryIndex = req.url?.indexOf("?") ?? -1;
 
