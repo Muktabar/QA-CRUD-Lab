@@ -24,6 +24,10 @@ TEST Smoke checks the read-only employee-list endpoint (`BE-POS-001`) and the th
 
 Its HTML report and failure output are isolated in `playwright-report-test-smoke/` and `test-results-test-smoke/`. Regression uses `playwright-report/` and `test-results/`, so the second suite does not replace TEST Smoke evidence.
 
+### Intentional failure demonstration
+
+**Portfolio demonstration:** `FE-UI-001` intentionally expects the incorrect text `Manage employee records` instead of the application's actual dashboard text. This is a deliberate assertion failure, not a known application defect. It remains in the Regression suite so the normal Playwright/JUnit/HTML reporting path demonstrates a real `FAILED` result. The Manual TEST Regression workflow is therefore expected to finish with a failed test/job while still uploading the JUnit XML, HTML report, screenshot and trace artifacts through its `if: always()` upload step. Do not “fix” this assertion unless the portfolio demonstration is intentionally retired.
+
 ### TEST Regression
 
 Regression excludes `@production-smoke`, `@test-smoke`, and `@infrastructure`. It covers:
