@@ -8,11 +8,11 @@ const frontendUrl = process.env.FRONTEND_URL ?? "http://127.0.0.1:5173";
 const apiBaseUrl = process.env.BASE_URL ?? "http://127.0.0.1:3000";
 
 const requiredDbVariables = [
-  "TEST_DB_HOST",
-  "TEST_DB_PORT",
-  "TEST_DB_NAME",
-  "TEST_DB_USER",
-  "TEST_DB_PASSWORD",
+  "DB_HOST",
+  "DB_PORT",
+  "DB_NAME",
+  "DB_USER",
+  "DB_PASSWORD",
 ] as const;
 
 for (const variable of requiredDbVariables) {
@@ -23,21 +23,22 @@ for (const variable of requiredDbVariables) {
   }
 }
 
-const databaseName = process.env.TEST_DB_NAME!;
+const databaseName = process.env.DB_NAME!;
 
 // Fail closed: this suite must never connect to the development/demo database.
 if (!databaseName.toLowerCase().includes("test")) {
   throw new Error(
-    `Safety stop: E2E tests require a database name containing "test"; received "${databaseName}".`,
+    'Safety stop: E2E tests require a dedicated database identified by DB_NAME.',
   );
 }
 
 const db = new Pool({
-  host: process.env.TEST_DB_HOST,
-  port: Number(process.env.TEST_DB_PORT),
+  host: process.env.DB_HOST,
+  port: Number(process.env.DB_PORT),
   database: databaseName,
-  user: process.env.TEST_DB_USER,
-  password: process.env.TEST_DB_PASSWORD,
+  user: process.env.DB_USER,
+  password: process.env.DB_PASSWORD,
+  ssl: process.env.DB_SSL === "true" ? { rejectUnauthorized: true } : undefined,
   max: 2,
   connectionTimeoutMillis: 5_000,
   idleTimeoutMillis: 10_000,

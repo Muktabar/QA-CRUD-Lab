@@ -2,7 +2,8 @@
 import type { VercelRequest, VercelResponse } from "@vercel/node";
 
 const ALLOWED_METHODS = ["GET", "POST", "PATCH", "DELETE"];
-const PRODUCTION_API_HOST = "qa-crud-lab-api.onrender.com";
+const TEST_API_ORIGIN = "https://qa-crud-lab-api-test.onrender.com";
+const TEST_FRONTEND_HOST = "qa-crud-lab-test.vercel.app";
 
 export default async function handler(
   req: VercelRequest,
@@ -21,6 +22,16 @@ export default async function handler(
   if (!["production", "test"].includes(appEnvironment)) {
     res.status(500).json({
       error: "Invalid APP_ENV configuration.",
+    });
+    return;
+  }
+
+  if (
+    req.headers.host?.toLowerCase() === TEST_FRONTEND_HOST &&
+    appEnvironment !== "test"
+  ) {
+    res.status(500).json({
+      error: "TEST frontend requires the TEST application environment.",
     });
     return;
   }
@@ -50,12 +61,9 @@ export default async function handler(
       return;
     }
 
-    if (
-      appEnvironment === "test" &&
-      target.hostname === PRODUCTION_API_HOST
-    ) {
+    if (appEnvironment === "test" && target.origin !== TEST_API_ORIGIN) {
       res.status(500).json({
-        error: "TEST environment cannot target the Production backend.",
+        error: "TEST environment must target the approved TEST backend.",
       });
       return;
     }

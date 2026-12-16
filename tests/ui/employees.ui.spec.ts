@@ -7,11 +7,12 @@ import { makeEmployee, type EmployeeInput } from "../helpers/employee.factory.js
 const API_BASE_URL = (process.env.BASE_URL ?? "http://127.0.0.1:3000").replace(/\/$/, "");
 const FRONTEND_URL = (process.env.FRONTEND_URL ?? "http://127.0.0.1:5173").replace(/\/$/, "");
 const testDb = new Pool({
-  host: process.env.TEST_DB_HOST,
-  port: Number(process.env.TEST_DB_PORT),
-  database: process.env.TEST_DB_NAME,
-  user: process.env.TEST_DB_USER,
-  password: process.env.TEST_DB_PASSWORD,
+  host: process.env.DB_HOST,
+  port: Number(process.env.DB_PORT),
+  database: process.env.DB_NAME,
+  user: process.env.DB_USER,
+  password: process.env.DB_PASSWORD,
+  ssl: process.env.DB_SSL === "true" ? { rejectUnauthorized: true } : undefined,
   max: 2,
   connectionTimeoutMillis: 5_000,
   idleTimeoutMillis: 10_000,
@@ -46,10 +47,10 @@ const defaultFormValues = (): FormValues => ({
 let cleanupIds: string[] = [];
 
 test.beforeAll(async () => {
-  const configuredTestDatabase = process.env.TEST_DB_NAME;
+  const configuredTestDatabase = process.env.DB_NAME;
   if (!configuredTestDatabase || !/test/i.test(configuredTestDatabase)) {
     throw new Error(
-      `Safety stop: TEST_DB_NAME must identify a dedicated test database. Received: ${configuredTestDatabase ?? "undefined"}`,
+      "Safety stop: DB_NAME must identify a dedicated test database.",
     );
   }
 
@@ -75,7 +76,7 @@ test.beforeAll(async () => {
     );
     if (markerInTestDatabase.rowCount !== 1) {
       throw new Error(
-        "Safety stop: the API-created preflight record was not found in TEST_DB_NAME. " +
+        "Safety stop: the API-created preflight record was not found in the configured TEST database. " +
         "Start the backend with `npm.cmd run dev:test` before running frontend UI tests.",
       );
     }
