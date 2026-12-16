@@ -16,7 +16,15 @@ jobs:
     environment: production
 
     env:
+      TARGET_ENV: production
       BASE_URL: ${{ vars.BASE_URL }}
+      PRODUCTION_DB_NAME: ${{ vars.PRODUCTION_DB_NAME }}
+      DB_HOST: ${{ secrets.DB_HOST }}
+      DB_PORT: ${{ secrets.DB_PORT }}
+      DB_NAME: ${{ secrets.DB_NAME }}
+      DB_USER: ${{ secrets.DB_USER }}
+      DB_PASSWORD: ${{ secrets.DB_PASSWORD }}
+      DB_SSL: ${{ secrets.DB_SSL }}
 
     steps:
       - name: Checkout repository
