@@ -28,31 +28,72 @@ function attribute(tag, name) {
   return match ? decodeXml(match[1]) : "";
 }
 
+function conciseFailure(message, detail) {
+  const combined = [message, detail].filter(Boolean).join("\n");
+  const lines = combined.split(/\r?\n/).map(line => line.trim()).filter(Boolean);
+  const assertion = lines.find(line => /expect\(|assertion|timed out|timeout|\bError:/i.test(line)) ?? lines[0] ?? "Automated assertion failed.";
+  const expected = combined.match(/Expected:\s*([^\n]+)/i)?.[1]?.trim();
+  const received = combined.match(/Received:\s*([^\n]+)/i)?.[1]?.trim();
+  const location = combined.match(/(?:[\w./-]+\.spec\.ts:\d+(?::\d+)?)/)?.[0];
+  return [
+    assertion.replace(/^Error:\s*/i, "").slice(0, 350),
+    expected ? `Expected: ${expected}` : "",
+    received ? `Actual: ${received}` : "",
+    location ? `Location: ${location}` : "",
+  ].filter(Boolean).join("\n");
+}
+
 function parseTestCases(xml) {
   return [...xml.matchAll(/<testcase\b[^>]*>[\s\S]*?<\/testcase>|<testcase\b[^>]*\/>/g)]
     .map(([block]) => {
       const openingTag = block.match(/^<testcase\b[^>]*>/)?.[0] ?? block;
       const name = attribute(openingTag, "name");
-      const id = name.match(/\b(?:BE-POS|BE-NEG|BE-DB|FE-UI|E2E)-\d{3}\b/)?.[0];
+      const className = attribute(openingTag, "classname");
+      const id = `${name} ${className}`.match(/\b(?:BE-POS|BE-NEG|BE-DB|FE-UI|E2E)-\d{3}\b/)?.[0];
       if (!id) return null;
 
+      const browser = `${name} ${className}`.match(/\b(chromium|firefox|webkit)\b/i)?.[0]?.toLowerCase() ?? "";
       const failure = block.match(/<(failure|error)\b([^>]*?)(?:\/>|>([\s\S]*?)<\/\1>)/);
       if (failure) {
         const message = attribute(`<failure ${failure[2]}>`, "message");
-        const detail = decodeXml((failure[3] ?? "").replace(/<[^>]*>/g, " "))
-          .replace(/\s+/g, " ").trim();
+        const detail = decodeXml((failure[3] ?? "").replace(/<[^>]*>/g, "\n"));
         return {
           id,
+          browser,
           result: failure[1] === "error" ? "ERROR" : "FAILED",
-          errorMessage: [message, detail].filter(Boolean).join(" — ").slice(0, 30000),
+          errorMessage: conciseFailure(message, detail),
         };
       }
       if (/<skipped\b/.test(block)) {
-        return { id, result: "SKIPPED", errorMessage: "" };
+        return { id, browser, result: "SKIPPED", errorMessage: "" };
       }
-      return { id, result: "PASSED", errorMessage: "" };
+      return { id, browser, result: "PASSED", errorMessage: "" };
     })
     .filter(Boolean);
+}
+
+function aggregateByTestId(parsed) {
+  const grouped = new Map();
+  const severity = { PASSED: 0, SKIPPED: 1, FAILED: 2, ERROR: 3 };
+  for (const item of parsed) {
+    if (!grouped.has(item.id)) grouped.set(item.id, []);
+    grouped.get(item.id).push(item);
+  }
+
+  return [...grouped.entries()].map(([id, entries]) => {
+    const worst = entries.reduce((a, b) => severity[b.result] > severity[a.result] ? b : a);
+    const failed = entries.filter(entry => entry.result === "FAILED" || entry.result === "ERROR");
+    const browsers = [...new Set(failed.map(entry => entry.browser).filter(Boolean))];
+    const summaries = [...new Set(failed.map(entry => entry.errorMessage).filter(Boolean))];
+    const errorMessage = failed.length
+      ? [
+          summaries[0] ?? "Automated test failed.",
+          browsers.length ? `Failed browsers: ${browsers.join(", ")}` : "",
+          summaries.length > 1 ? `Additional failure: ${summaries.slice(1).join(" | ")}` : "",
+        ].filter(Boolean).join("\n").slice(0, 1800)
+      : "";
+    return { id, result: worst.result, errorMessage };
+  });
 }
 
 async function jiraRequest(path, options = {}, attempt = 0) {
