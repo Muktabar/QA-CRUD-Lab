@@ -1,0 +1,52 @@
+
+name: Manual Production Smoke
+
+on:
+  workflow_dispatch:
+
+concurrency:
+  group: qa-crud-lab-production-smoke
+  cancel-in-progress: false
+
+jobs:
+  production-smoke:
+    name: Run Production Smoke Tests
+    runs-on: ubuntu-latest
+
+    environment: production
+
+    env:
+      BASE_URL: ${{ vars.BASE_URL }}
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+
+      - name: Install test dependencies
+        run: npm ci
+        working-directory: tests
+
+      - name: Validate configuration
+        run: |
+          if [ -z "$BASE_URL" ]; then
+            echo "BASE_URL is missing"
+            exit 1
+          fi
+
+      - name: Run Production Smoke Tests
+        run: npm run test:smoke
+        working-directory: tests
+
+      - name: Upload Playwright report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: production-smoke-report
+          path: tests/playwright-report/
+          if-no-files-found: ignore
+          retention-days: 14

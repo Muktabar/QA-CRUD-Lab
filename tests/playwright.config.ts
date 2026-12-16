@@ -11,6 +11,7 @@ dotenv.config({
 
 const target = process.env.TARGET_ENV;
 const baseURL = process.env.BASE_URL;
+const testSuite = process.env.TEST_SUITE;
 
 if (!baseURL) {
   throw new Error("Safety stop: BASE_URL must be explicitly configured.");
@@ -24,7 +25,15 @@ switch (target) {
     break;
 
   case "test":
-    grep = /^(?!.*@smoke)(?!.*@infrastructure).*$/;
+    if (testSuite === "test-smoke") {
+      grep = /^(?=.*@test-smoke)(?!.*@smoke)(?!.*@infrastructure).*$/;
+    } else if (testSuite === "regression") {
+      grep = /^(?!.*@smoke)(?!.*@test-smoke)(?!.*@infrastructure).*$/;
+    } else {
+      throw new Error(
+        "Safety stop: when TARGET_ENV=test, TEST_SUITE must be explicitly set to either test-smoke or regression.",
+      );
+    }
     break;
 
   case "local-infra":
@@ -35,12 +44,15 @@ switch (target) {
     throw new Error("Safety stop: invalid TARGET_ENV.");
 }
 
+const isTestSmoke = target === "test" && testSuite === "test-smoke";
+
 export default defineConfig({
   testDir: ".",
   globalSetup: "./global-setup.ts",
   testMatch: "**/*.spec.ts",
   grep,
-  outputDir: "test-results",
+  outputDir: process.env.PLAYWRIGHT_OUTPUT_DIR ??
+    (isTestSmoke ? "test-results-test-smoke" : "test-results"),
   fullyParallel: false,
   workers: 1,
   timeout: 30_000,
@@ -49,7 +61,14 @@ export default defineConfig({
   },
   reporter: [
     ["list"],
-    ["html", { outputFolder: "playwright-report", open: "never" }],
+    [
+      "html",
+      {
+        outputFolder: process.env.PLAYWRIGHT_HTML_OUTPUT_DIR ??
+          (isTestSmoke ? "playwright-report-test-smoke" : "playwright-report"),
+        open: "never",
+      },
+    ],
   ],
   use: {
     baseURL,

@@ -201,7 +201,7 @@ test.describe("Cross-layer employee lifecycle E2E", () => {
     await db.end();
   });
 
-  test("E2E-001 - create employee through UI and verify PostgreSQL insertion", async ({
+  test("E2E-001 @test-smoke - create employee through UI and verify PostgreSQL insertion", async ({
     page,
   }) => {
     const email = uniqueEmail("e2e-create");
@@ -235,7 +235,7 @@ test.describe("Cross-layer employee lifecycle E2E", () => {
     }
   });
 
-test("E2E-002 - update employee through UI and verify PostgreSQL update", async ({
+test("E2E-002 @test-smoke - update employee through UI and verify PostgreSQL update", async ({
   page,
   request,
 }) => {
@@ -299,7 +299,7 @@ test("E2E-002 - update employee through UI and verify PostgreSQL update", async 
 });
 
 
-test("E2E-003 - delete employee through UI and verify PostgreSQL removal", async ({
+test("E2E-003 @test-smoke - delete employee through UI and verify PostgreSQL removal", async ({
   page,
   request,
 }) => {
@@ -307,7 +307,7 @@ test("E2E-003 - delete employee through UI and verify PostgreSQL removal", async
 
   try {
     // Arrange: create isolated test data through the API.
-    await createSetupEmployee(request, email);
+    const employeeId = await createSetupEmployee(request, email);
 
     // Act: perform the deletion through the frontend.
     await page.goto(frontendUrl);
@@ -321,8 +321,17 @@ test("E2E-003 - delete employee through UI and verify PostgreSQL removal", async
       await dialog.accept();
     });
 
+    const deleteResponsePromise = page.waitForResponse((response) => {
+      const responseUrl = new URL(response.url());
+      return (
+        response.request().method() === "DELETE" &&
+        responseUrl.pathname === `/api/employees/${employeeId}`
+      );
+    });
+
     // Match the actual accessible label: "Delete <first name>".
     await row.getByRole("button", { name: /^Delete / }).click();
+    expect((await deleteResponsePromise).status()).toBe(200);
 
     // Assert: employee disappears from the UI.
     await expect(employeeRow(page, email)).toHaveCount(0);

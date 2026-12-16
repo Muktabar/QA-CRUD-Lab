@@ -3,6 +3,7 @@ import { Pool } from "pg";
 
 const PRODUCTION_API_URL = "https://qa-crud-lab-api.onrender.com";
 const TEST_API_ORIGIN = "https://qa-crud-lab-api-test.onrender.com";
+const TEST_FRONTEND_ORIGIN = "https://qa-crud-lab-test.vercel.app";
 
 function getOrigin(value: string): string {
   return new URL(value).origin;
@@ -113,6 +114,23 @@ export default async function globalSetup(config: FullConfig): Promise<void> {
       parsedBaseURL.password
     ) {
       throw new Error("Safety stop: TEST runs must target the approved TEST API origin.");
+    }
+
+    const frontendURL = process.env.FRONTEND_URL;
+    if (!frontendURL) {
+      throw new Error("Safety stop: FRONTEND_URL must target the approved TEST frontend.");
+    }
+
+    const parsedFrontendURL = new URL(frontendURL);
+    if (
+      parsedFrontendURL.origin !== TEST_FRONTEND_ORIGIN ||
+      parsedFrontendURL.pathname !== "/" ||
+      parsedFrontendURL.search ||
+      parsedFrontendURL.hash ||
+      parsedFrontendURL.username ||
+      parsedFrontendURL.password
+    ) {
+      throw new Error("Safety stop: TEST runs must target the approved TEST frontend origin.");
     }
 
     await verifyTestDatabase();

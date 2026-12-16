@@ -1,67 +1,70 @@
-# QA CRUD Lab — Playwright Test Suite
+# QA CRUD Lab — Playwright Test Suites
 
-This package contains the existing Playwright + TypeScript tests for the QA CRUD Lab application. Existing test IDs and test coverage are preserved.
+This package separates read-only Production availability checks, critical functional checks on TEST, broader TEST regression, and local infrastructure testing. Test IDs and assertions are retained; suite membership is controlled by Playwright tags and the npm scripts below.
 
-## Execution groups
+## Suite classification
 
-| Command | Purpose | Target |
-|---|---|---|
-| `npm run test:smoke` | BE-POS-001, BE-POS-006, BE-POS-007 only | Production API (read-only) |
-| `npm run test:regression` | All functional API, DB, UI and E2E tests except smoke and infrastructure tests | Dedicated TEST environment |
-| `npm run test:infra` | BE-DB-006 PostgreSQL container restart | Local Docker only |
-| `npm test` | Alias for TEST regression | Dedicated TEST environment |
-| `npm run test:all` | Regression followed by local infrastructure test | TEST, then local Docker |
+| Command | Target | Data changes | Tests selected |
+|---|---|---|---|
+| `npm run test:smoke` | Production API only | Read-only | `BE-POS-006`, `BE-POS-007` |
+| `npm run test:test-smoke` | Approved TEST API, frontend, and database | Creates/updates/deletes isolated TEST records; E2E cases clean up in `finally` and verify persistence | `BE-POS-001`, `E2E-001`, `E2E-002`, `E2E-003` |
+| `npm run test:regression` | TEST | Functional tests may mutate isolated TEST records | API positive and negative, database persistence, all UI, and `E2E-004`; excludes both smoke groups and infrastructure |
+| `npm test` | TEST | Runs TEST Smoke followed by Regression | All 89 functional TEST cases across the two suites |
+| `npm run test:infra` | Local Docker only | Restarts the local PostgreSQL container | `BE-DB-006` (opt-in) |
+| `npm run test:all` | TEST, then local Docker | Runs the complete TEST functional set, then restarts local PostgreSQL | Equivalent to `npm test` plus `BE-DB-006` |
 
-## Safety configuration
+### Production Smoke
 
-The Playwright global setup fails before test execution unless `TARGET_ENV` is supplied by one of the npm scripts.
+Production Smoke contains only `BE-POS-006` (`GET /api/health`) and `BE-POS-007` (`GET /api/health/db`). Both make read-only health requests. Record listing and all CRUD checks are excluded from Production. The Production command is intentionally separate from `npm test` and Regression.
 
-### Production smoke
+### TEST Smoke
 
-The smoke command is restricted to the known production API origin:
+TEST Smoke checks the read-only employee-list endpoint (`BE-POS-001`) and the three critical UI lifecycle paths (`E2E-001` create, `E2E-002` update, `E2E-003` delete). The E2E tests use unique records, verify PostgreSQL persistence, and remove their records in `finally` cleanup. This suite can modify data only in the approved TEST environment.
 
-`https://qa-crud-lab-api.onrender.com`
+Its HTML report and failure output are isolated in `playwright-report-test-smoke/` and `test-results-test-smoke/`. Regression uses `playwright-report/` and `test-results/`, so the second suite does not replace TEST Smoke evidence.
 
-The Playwright configuration selects only `api/production-smoke.spec.ts` for this target. The production smoke file contains read-only requests only; CRUD tests are kept in the functional regression suites.
+### TEST Regression
 
-### TEST regression
+Regression excludes `@smoke`, `@test-smoke`, and `@infrastructure`. It covers:
 
-Configure `tests/.env` with:
+- API: `BE-NEG-001`–`BE-NEG-040` and `BE-POS-002`, `003`, `004`, `005`, `008` (45 tests).
+- Database persistence: `BE-DB-001`–`BE-DB-005` and `BE-DB-007` (6 tests).
+- UI: `FE-UI-001`–`FE-UI-033` (33 tests).
+- E2E: `E2E-004` invalid UI creation and database verification (1 test).
 
-- `BASE_URL` — TEST API URL
-- `FRONTEND_URL` — TEST frontend URL
-- `DB_HOST`
-- `DB_PORT`
-- `DB_NAME` — must identify a dedicated test database
-- `DB_USER`
-- `DB_PASSWORD`
-- Optional `DB_SSL=true` when the database requires TLS
+This is the broader regression suite, separate from the four critical cases in TEST Smoke. `npm test` runs both without duplicating test cases.
 
-The Playwright configuration excludes both the tagged production smoke file and tagged infrastructure test from TEST regression. The global preflight rejects the known production API URL, requires TEST database credentials, verifies the direct database connection and database name, and checks that the API reports the same database before tests run.
+### Infrastructure
 
-The backend API and `DB_*` connection must point to the same dedicated TEST database. The API database identity check and the UI suite's preflight fail closed if they differ.
+`BE-DB-006` restarts a PostgreSQL Docker container. It is not part of TEST Smoke, Regression, `npm test`, or hosted CI. Run `npm run test:infra` only when intentionally using the local Docker infrastructure. `npm run test:all` also opts into this destructive local infrastructure test.
 
-Never put production credentials in `tests/.env`. Never commit `.env` files.
+## Local configuration and safety
 
-### Local infrastructure test
+Run commands from this directory. Install the locked dependencies with `npm ci`, then configure an uncommitted `.env` file using `.env.example` as a template. Set:
 
-`BE-DB-006` is the only test selected for `local-infra`; it restarts the local PostgreSQL Docker container. The command is restricted to a localhost API URL and local TEST database host, and must remain opt-in. It must not be pointed at Render, Neon, or production infrastructure.
+- `BASE_URL` to `https://qa-crud-lab-api-test.onrender.com`.
+- `FRONTEND_URL` to `https://qa-crud-lab-test.vercel.app/`.
+- `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USER`, `DB_PASSWORD`, and optional `DB_SSL` to the same dedicated TEST database used by the TEST API.
+
+The scripts set `TARGET_ENV` and the selected TEST suite. Global setup rejects non-approved TEST API and frontend origins, requires TEST database credentials, checks the direct database name, and compares it with the TEST API's reported database. Do not put Production credentials in `.env`, and never commit `.env` files. The database check does not yet use a unique Neon project identity marker; a TEST API misconfigured to use a same-name Production database would require a stronger marker-based safeguard.
+
+The Production smoke script pins the approved Production API URL but selects only the two read-only health checks. Never run CRUD tests against Production.
 
 ## Reports
 
-After execution:
+Playwright writes HTML and raw test output to the directories described above. Existing CI can override the HTML report directory with `PLAYWRIGHT_HTML_OUTPUT_DIR`; Playwright's `--output` argument overrides the raw test-results directory. Failure screenshots and traces are retained according to the existing Playwright configuration. Generated reports and results are ignored by Git.
 
-```bash
-npm run report
-```
-
-The HTML report is written to `playwright-report/`; raw results are written to `test-results/`. These are generated outputs and should normally be excluded from Git.
+Run `npm run report` to open the Regression report. To open the TEST Smoke report, run `npx playwright show-report playwright-report-test-smoke`.
 
 ## GitHub Actions
 
-- **PR Validation** (`.github/workflows/pr-validation.yml`) runs TypeScript validation for every pull request targeting `main`. Same-repository PRs also run `npm run test:api` and `npm run test:ui` against TEST. Fork PRs do not receive TEST credentials and run only the secret-free type-check job.
-- **Manual TEST Regression** (`.github/workflows/manual-regression.yml`) runs `npm run test:regression` when manually dispatched from the Actions tab. Select the workflow and choose **Run workflow**; there is no environment selector, and the command always uses TEST.
+The worktree contains the following GitHub Actions workflows. The following GitHub Actions workflows provide PR validation and manually triggered TEST and Production execution.
 
-Both TEST jobs require the GitHub Environment named `test`. Configure its secrets `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USER`, `DB_PASSWORD`, and `DB_SSL`, plus the environment variable `BASE_URL` pointing to the TEST API. The workflows set `FRONTEND_URL` to the TEST frontend URL. Keep all database values in environment secrets; do not put credentials in workflow files.
+- **PR Validation** (`.github/workflows/pr-validation.yml`) runs TypeScript validation for pull requests targeting `main`. For same-repository pull requests, it also runs `npm run test:api` and `npm run test:ui` against TEST under GitHub Environment `test`. Fork pull requests receive only the secret-free type-check job. API and UI reports/results are uploaded separately.
+- **Manual TEST Smoke** (`.github/workflows/manual-test-smoke.yml`) is available from Actions with **Run workflow** after the workflow has been committed and pushed. It uses Environment `test`, maps `BASE_URL` and the existing `DB_*` secrets, sets `FRONTEND_URL` to the approved TEST frontend, installs Chromium and its system dependencies, and runs `npm run test:test-smoke`. It serializes against the other TEST workflow using `qa-crud-lab-test-environment` and uploads `playwright-report-test-smoke/` and `test-results-test-smoke/`.
+- **Manual TEST Regression** (`.github/workflows/manual-regression.yml`) is started from Actions with **Run workflow**. It uses Environment `test`, installs Chromium and system dependencies, and runs `npm run test:regression`. It uses the same TEST variable/secrets and concurrency group, and uploads `playwright-report/` and `test-results/`. It excludes the separate TEST Smoke cases.
+- **Manual Production Smoke** (`.github/workflows/manual-smoke.yml`) is started from Actions with **Run workflow** and uses Environment `production`. It validates the `BASE_URL` environment variable, then runs `npm run test:smoke`, which pins the Production API origin and selects only the read-only `/api/health` and `/api/health/db` checks. It does not run CRUD or Regression tests. The workflow uploads the HTML report.
 
-Download the `playwright-report` artifact from the workflow run for the HTML report. The artifact also includes `test-results`, including available failure screenshots and traces, and is retained for 14 days. Production smoke tests are excluded because they target Production and are read-only; infrastructure tests are excluded because they require local Docker and restart a database container.
+For `test`, configure the GitHub Environment variable `BASE_URL` and secrets `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USER`, `DB_PASSWORD`, and `DB_SSL`. The TEST frontend URL is supplied by the workflows. For `production`, the manual smoke workflow expects a `BASE_URL` variable for its preflight; it does not need database secrets. Keep infrastructure tests local; no hosted workflow should run `npm run test:infra` or `npm run test:all`.
+
+Download HTML reports and failure evidence from the artifacts attached to each Actions run. The separate deployment-status workflow draft is not a manual workflow and is not covered by these manual workflow instructions.

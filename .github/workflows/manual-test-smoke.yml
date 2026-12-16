@@ -1,0 +1,68 @@
+
+name: Manual TEST Smoke
+
+on:
+  workflow_dispatch:
+
+concurrency:
+  group: qa-crud-lab-test-environment
+  cancel-in-progress: false
+
+jobs:
+  test-smoke:
+    name: Run TEST Smoke Tests
+    runs-on: ubuntu-latest
+
+    environment: test
+
+    env:
+      BASE_URL: ${{ vars.BASE_URL }}
+      FRONTEND_URL: https://qa-crud-lab-test.vercel.app/
+      DB_HOST: ${{ secrets.DB_HOST }}
+      DB_PORT: ${{ secrets.DB_PORT }}
+      DB_NAME: ${{ secrets.DB_NAME }}
+      DB_USER: ${{ secrets.DB_USER }}
+      DB_PASSWORD: ${{ secrets.DB_PASSWORD }}
+      DB_SSL: ${{ secrets.DB_SSL }}
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+
+      - name: Install test dependencies
+        run: npm ci
+        working-directory: tests
+
+      - name: Install Chromium and system dependencies
+        run: npx playwright install --with-deps chromium
+        working-directory: tests
+
+      - name: Validate required configuration
+        run: |
+          test -n "$BASE_URL"
+          test -n "$DB_HOST"
+          test -n "$DB_PORT"
+          test -n "$DB_NAME"
+          test -n "$DB_USER"
+          test -n "$DB_PASSWORD"
+          test -n "$DB_SSL"
+
+      - name: Run TEST Smoke Tests
+        run: npm run test:test-smoke
+        working-directory: tests
+
+      - name: Upload Playwright report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-smoke-report
+          path: |
+            tests/playwright-report-test-smoke/
+            tests/test-results-test-smoke/
+          if-no-files-found: ignore
+          retention-days: 14
