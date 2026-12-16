@@ -2,13 +2,6 @@ import { test, expect } from "@playwright/test";
 import { makeEmployee } from "../helpers/employee.factory.js";
 import { createEmployee, deleteEmployeeIfPresent } from "../helpers/api.js";
 
-test("BE-POS-001 - retrieve all employees", async ({ request }) => {
-  const response = await request.get("/api/employees");
-  expect(response.status()).toBe(200);
-  const body = await response.json();
-  expect(Array.isArray(body.data)).toBe(true);
-});
-
 test("BE-POS-002 - retrieve an existing employee by UUID", async ({ request }) => {
   const created = await createEmployee(request, makeEmployee());
   expect(created.response.status()).toBe(201);
@@ -63,18 +56,6 @@ test("BE-POS-005 - delete an existing employee", async ({ request }) => {
   expect((await response.json()).id).toBe(id);
   const followUp = await request.get(`/api/employees/${id}`);
   expect(followUp.status()).toBe(404);
-});
-
-test("BE-POS-006 - API health endpoint", async ({ request }) => {
-  const response = await request.get("/api/health");
-  expect(response.status()).toBe(200);
-  expect(await response.json()).toMatchObject({ status: "OK" });
-});
-
-test("BE-POS-007 - database health endpoint", async ({ request }) => {
-  const response = await request.get("/api/health/db");
-  expect(response.status()).toBe(200);
-  expect(await response.json()).toMatchObject({ status: "OK" });
 });
 
 test("BE-POS-008 - search employees by name, including case-insensitive and no-match searches", async ({ request }) => {

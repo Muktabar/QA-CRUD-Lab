@@ -6,7 +6,7 @@ import { makeEmployee } from "../helpers/employee.factory.js";
 import { createEmployee, deleteEmployeeIfPresent } from "../helpers/api.js";
 
 
-test("BE-DB-006 - employee data survives PostgreSQL container restart", async ({ request }) => {
+test("BE-DB-006 @infrastructure - employee data survives PostgreSQL container restart", async ({ request }) => {
   test.skip(
     process.env.RUN_INFRA_TESTS !== "true",
     "Infrastructure test is opt-in. Run `npm run test:infra` or `npm run test:all` intentionally.",

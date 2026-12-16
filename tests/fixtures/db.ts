@@ -1,11 +1,11 @@
 import { Pool } from "pg";
 
 const required = [
-  "TEST_DB_HOST",
-  "TEST_DB_PORT",
-  "TEST_DB_NAME",
-  "TEST_DB_USER",
-  "TEST_DB_PASSWORD",
+  "DB_HOST",
+  "DB_PORT",
+  "DB_NAME",
+  "DB_USER",
+  "DB_PASSWORD",
 ] as const;
 
 for (const key of required) {
@@ -16,20 +16,21 @@ for (const key of required) {
   }
 }
 
-const databaseName = process.env.TEST_DB_NAME!;
+const databaseName = process.env.DB_NAME!;
 if (!/test/i.test(databaseName)) {
   throw new Error(
-    `Safety stop: TEST_DB_NAME="${databaseName}" does not contain "test". ` +
+    `Safety stop: DB_NAME does not contain "test". ` +
     "Use a dedicated database such as qa_crud_lab_test; do not run destructive tests against development/demo data.",
   );
 }
 
 export const db = new Pool({
-  host: process.env.TEST_DB_HOST,
-  port: Number(process.env.TEST_DB_PORT),
+  host: process.env.DB_HOST,
+  port: Number(process.env.DB_PORT),
   database: databaseName,
-  user: process.env.TEST_DB_USER,
-  password: process.env.TEST_DB_PASSWORD,
+  user: process.env.DB_USER,
+  password: process.env.DB_PASSWORD,
+  ssl: process.env.DB_SSL === "true" ? { rejectUnauthorized: true } : undefined,
   max: 3,
   connectionTimeoutMillis: 5_000,
   idleTimeoutMillis: 10_000,
