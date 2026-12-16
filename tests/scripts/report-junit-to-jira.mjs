@@ -106,7 +106,7 @@ const commentText = [
   `Executed at: ${new Date().toISOString()}`,
   `GitHub Actions run: ${runUrl}`,
   errorMessage ? `Error: ${errorMessage}` : "Error: None",
-].join("\\n");
+].join("\n");
 
 await jiraRequest(`/rest/api/3/issue/${issueKey}/comment`, {
   method: "POST",
