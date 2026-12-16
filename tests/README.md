@@ -7,6 +7,7 @@ This package separates read-only Production availability checks, critical functi
 | Command | Target | Data changes | Tests selected |
 |---|---|---|---|
 | `npm run test:smoke` | Production API only | Read-only | `BE-POS-006`, `BE-POS-007` |
+| `npm run test:smoke:integration` | Production API only | Read-only | `BE-POS-006` only; JUnit reporting validation |
 | `npm run test:test-smoke` | Approved TEST API, frontend, and database | Creates/updates/deletes isolated TEST records; E2E cases clean up in `finally` and verify persistence | `BE-POS-001`, `E2E-001`, `E2E-002`, `E2E-003` |
 | `npm run test:regression` | TEST | Functional tests may mutate isolated TEST records | API positive and negative, database persistence, all UI, and `E2E-004`; excludes both smoke groups and infrastructure |
 | `npm test` | TEST | Runs TEST Smoke followed by Regression | All 89 functional TEST cases across the two suites |
@@ -48,11 +49,18 @@ Run commands from this directory. Install the locked dependencies with `npm ci`,
 
 The scripts set `TARGET_ENV` and the selected TEST suite. Global setup rejects non-approved TEST API and frontend origins, requires TEST database credentials, checks the direct database name, and compares it with the TEST API's reported database. Do not put Production credentials in `.env`, and never commit `.env` files. The database check does not yet use a unique Neon project identity marker; a TEST API misconfigured to use a same-name Production database would require a stronger marker-based safeguard.
 
-The Production smoke script pins the approved Production API URL but selects only the two read-only health checks. Never run CRUD tests against Production.
+The Production smoke scripts pin the approved Production API URL and select only read-only health checks. The integration command narrows this to `BE-POS-006` only. Never run CRUD tests against Production.
 
 ## Reports
 
-Playwright writes HTML and raw test output to the directories described above. Existing CI can override the HTML report directory with `PLAYWRIGHT_HTML_OUTPUT_DIR`; Playwright's `--output` argument overrides the raw test-results directory. Failure screenshots and traces are retained according to the existing Playwright configuration. Generated reports and results are ignored by Git.
+Playwright retains the existing list and HTML reporters and additionally writes a JUnit XML report. The default report paths are isolated by suite:
+
+- Production Smoke: `test-results-production-smoke/junit.xml`
+- TEST Smoke: `test-results-test-smoke/junit.xml`
+- Regression: `test-results/junit.xml`
+- Infrastructure: `test-results-infrastructure/junit.xml`
+
+Set `PLAYWRIGHT_JUNIT_OUTPUT_FILE` to override the JUnit output path. Set `PLAYWRIGHT_OUTPUT_DIR` to override the raw output directory. Existing CI can override the HTML report directory with `PLAYWRIGHT_HTML_OUTPUT_DIR`. Failure screenshots and traces are retained according to the existing Playwright configuration. Generated reports and results are ignored by Git.
 
 Run `npm run report` to open the Regression report. To open the TEST Smoke report, run `npx playwright show-report playwright-report-test-smoke`.
 
@@ -61,10 +69,11 @@ Run `npm run report` to open the Regression report. To open the TEST Smoke repor
 The following GitHub Actions workflows provide PR validation and manually triggered TEST and Production execution.
 
 - **PR Validation** (`.github/workflows/pr-validation.yml`) runs TypeScript validation for pull requests targeting `main`. For same-repository pull requests, it also runs `npm run test:test-smoke` against TEST under GitHub Environment `test`. Fork pull requests receive only the secret-free type-check job. The TEST Smoke HTML report and results are uploaded as artifacts.
-- **Manual TEST Smoke** (`.github/workflows/manual-test-smoke.yml`) is available from Actions with **Run workflow** after the workflow has been committed and pushed. It uses Environment `test`, maps `BASE_URL` and the existing `DB_*` secrets, sets `FRONTEND_URL` to the approved TEST frontend, installs Chromium and its system dependencies, and runs `npm run test:test-smoke`. It serializes against the other TEST workflow using `qa-crud-lab-test-environment` and uploads `playwright-report-test-smoke/` and `test-results-test-smoke/` in an artifact named with the run ID.
-- **Manual TEST Regression** (`.github/workflows/manual-regression.yml`) is started from Actions with **Run workflow**. It uses Environment `test`, installs Chromium and system dependencies, and runs `npm run test:regression`. It uses the same TEST variable/secrets and concurrency group, and uploads `playwright-report/` and `test-results/` in an artifact named with the run ID. It excludes the separate TEST Smoke cases.
-- **Manual Production Smoke** (`.github/workflows/manual-smoke.yml`) is started from Actions with **Run workflow** and uses Environment `production`. It runs `npm run test:smoke`, which pins the approved Production API origin and selects only the read-only `/api/health` and `/api/health/db` checks. It does not use database secrets or a `BASE_URL` Environment variable, and does not run CRUD or Regression tests. The workflow uploads the HTML report in an artifact named with the run ID.
+- **Manual TEST Smoke** (`.github/workflows/manual-test-smoke.yml`) is available from Actions with **Run workflow** after the workflow has been committed and pushed. It uses Environment `test`, maps `BASE_URL` and the existing `DB_*` secrets, sets `FRONTEND_URL` to the approved TEST frontend, installs Chromium and its system dependencies, and runs `npm run test:test-smoke`. It serializes against the other TEST workflow using `qa-crud-lab-test-environment` and uploads the HTML report and results in an artifact named with the run ID.
+- **Manual TEST Regression** (`.github/workflows/manual-regression.yml`) is started from Actions with **Run workflow**. It uses Environment `test`, installs Chromium and system dependencies, and runs `npm run test:regression`. It uses the same TEST variable/secrets and concurrency group, and uploads the HTML report and results in an artifact named with the run ID. It excludes the separate TEST Smoke cases.
+- **Manual Production Smoke** (`.github/workflows/manual-smoke.yml`) is started from Actions with **Run workflow** and uses Environment `production`. It runs `npm run test:smoke`, which selects the two read-only `/api/health` and `/api/health/db` checks. It does not use database secrets or a `BASE_URL` Environment variable, and does not run CRUD or Regression tests.
+- **Manual JUnit Validation** (`.github/workflows/manual-junit-validation.yml`) is a separate manual workflow that runs only `BE-POS-006` against the approved Production API. It uploads the HTML report, JUnit XML and failure evidence. It does not call Jira yet; this first phase validates the reporting output before Jira result processing is introduced.
 
-For `test`, configure the GitHub Environment variable `BASE_URL` and secrets `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USER`, `DB_PASSWORD`, and `DB_SSL`. The TEST frontend URL is supplied by the workflows. Manual Production Smoke needs no Environment variables or database secrets because the `test:smoke` npm script pins the approved Production API URL. All three manual workflows grant only `contents: read`. Keep infrastructure tests local; no hosted workflow should run `npm run test:infra` or `npm run test:all`.
+For `test`, configure the GitHub Environment variable `BASE_URL` and secrets `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USER`, `DB_PASSWORD`, and `DB_SSL`. The TEST frontend URL is supplied by the workflows. Manual Production workflows need no database secrets. All existing workflows grant only `contents: read`. Keep infrastructure tests local; no hosted workflow should run `npm run test:infra` or `npm run test:all`.
 
-Download HTML reports and failure evidence from the artifacts attached to each Actions run. The separate deployment-status workflow draft is not a manual workflow and is not covered by these manual workflow instructions.
+Download HTML reports and failure evidence from the artifacts attached to each Actions run.
