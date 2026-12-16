@@ -17,18 +17,22 @@ if (!baseURL) {
   throw new Error("Safety stop: BASE_URL must be explicitly configured.");
 }
 
-let grep: RegExp;
+let grep: RegExp | undefined;
+let grepInvert: RegExp | RegExp[] | undefined;
+let testMatch = "**/*.spec.ts";
 
 switch (target) {
   case "production":
-    grep = /@smoke/;
+    testMatch = "api/employees.positive.spec.ts";
+    grep = /@production-smoke/;
     break;
 
   case "test":
     if (testSuite === "test-smoke") {
-      grep = /^(?=.*@test-smoke)(?!.*@smoke)(?!.*@infrastructure).*$/;
+      grep = /@test-smoke/;
+      grepInvert = [/@production-smoke/, /@infrastructure/];
     } else if (testSuite === "regression") {
-      grep = /^(?!.*@smoke)(?!.*@test-smoke)(?!.*@infrastructure).*$/;
+      grepInvert = [/@production-smoke/, /@test-smoke/, /@infrastructure/];
     } else {
       throw new Error(
         "Safety stop: when TARGET_ENV=test, TEST_SUITE must be explicitly set to either test-smoke or regression.",
@@ -49,10 +53,9 @@ const isTestSmoke = target === "test" && testSuite === "test-smoke";
 export default defineConfig({
   testDir: ".",
   globalSetup: "./global-setup.ts",
-  testMatch: target === "production"
-    ? "api/production-smoke.spec.ts"
-    : "**/*.spec.ts",
+  testMatch,
   grep,
+  grepInvert,
   outputDir: process.env.PLAYWRIGHT_OUTPUT_DIR ??
     (isTestSmoke ? "test-results-test-smoke" : "test-results"),
   fullyParallel: false,
