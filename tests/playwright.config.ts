@@ -51,14 +51,22 @@ const reportGroup = target === "production"
       ? "infrastructure"
       : "regression";
 
+const outputDir = process.env.PLAYWRIGHT_OUTPUT_DIR ??
+  (target === "production"
+    ? "test-results-production-smoke"
+    : isTestSmoke
+      ? "test-results-test-smoke"
+      : target === "local-infra"
+        ? "test-results-infrastructure"
+        : "test-results");
+
 export default defineConfig({
   testDir: ".",
   globalSetup: "./global-setup.ts",
   testMatch,
   grep,
   grepInvert,
-  outputDir: process.env.PLAYWRIGHT_OUTPUT_DIR ??
-    (isTestSmoke ? "test-results-test-smoke" : "test-results"),
+  outputDir,
   fullyParallel: false,
   workers: 1,
   timeout: 30_000,
@@ -77,7 +85,7 @@ export default defineConfig({
       "junit",
       {
         outputFile: process.env.PLAYWRIGHT_JUNIT_OUTPUT_FILE ??
-          `test-results-${reportGroup}/junit.xml`,
+          path.join(outputDir, "junit.xml"),
       },
     ],
   ],
