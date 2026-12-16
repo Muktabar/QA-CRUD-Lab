@@ -101,7 +101,7 @@ async function reportOne(testCase) {
     `Executed at: ${executedAt}`,
     `GitHub Actions run: ${runUrl}`,
     testCase.errorMessage ? `Error: ${testCase.errorMessage}` : "Error: None",
-  ].join("\\n");
+  ].join("\n");
 
   await jiraRequest(`/rest/api/3/issue/${issueKey}/comment`, {
     method: "POST",
