@@ -15,7 +15,7 @@ This package separates read-only Production availability checks, critical functi
 
 ### Production Smoke
 
-Production Smoke contains only `BE-POS-006` (`GET /api/health`) and `BE-POS-007` (`GET /api/health/db`). Both make read-only health requests. Record listing and all CRUD checks are excluded from Production. The Production command is intentionally separate from `npm test` and Regression.
+Production Smoke contains only `BE-POS-006` (`GET /api/health`) and `BE-POS-007` (`GET /api/health/db`). Both make read-only health requests. The cases live in `api/employees.positive.spec.ts`; Production discovery is restricted to that spec, and `@production-smoke` selects only these two checks. Record listing and all CRUD checks are excluded from Production. The Production command is intentionally separate from `npm test` and Regression.
 
 ### TEST Smoke
 
@@ -25,7 +25,7 @@ Its HTML report and failure output are isolated in `playwright-report-test-smoke
 
 ### TEST Regression
 
-Regression excludes `@smoke`, `@test-smoke`, and `@infrastructure`. It covers:
+Regression excludes `@production-smoke`, `@test-smoke`, and `@infrastructure`. It covers:
 
 - API: `BE-NEG-001`–`BE-NEG-040` and `BE-POS-002`, `003`, `004`, `005`, `008` (45 tests).
 - Database persistence: `BE-DB-001`–`BE-DB-005` and `BE-DB-007` (6 tests).
@@ -58,13 +58,13 @@ Run `npm run report` to open the Regression report. To open the TEST Smoke repor
 
 ## GitHub Actions
 
-The worktree contains the following GitHub Actions workflows. The following GitHub Actions workflows provide PR validation and manually triggered TEST and Production execution.
+The following GitHub Actions workflows provide PR validation and manually triggered TEST and Production execution.
 
-- **PR Validation** (`.github/workflows/pr-validation.yml`) runs TypeScript validation for pull requests targeting `main`. For same-repository pull requests, it also runs `npm run test:api` and `npm run test:ui` against TEST under GitHub Environment `test`. Fork pull requests receive only the secret-free type-check job. API and UI reports/results are uploaded separately.
-- **Manual TEST Smoke** (`.github/workflows/manual-test-smoke.yml`) is available from Actions with **Run workflow** after the workflow has been committed and pushed. It uses Environment `test`, maps `BASE_URL` and the existing `DB_*` secrets, sets `FRONTEND_URL` to the approved TEST frontend, installs Chromium and its system dependencies, and runs `npm run test:test-smoke`. It serializes against the other TEST workflow using `qa-crud-lab-test-environment` and uploads `playwright-report-test-smoke/` and `test-results-test-smoke/`.
-- **Manual TEST Regression** (`.github/workflows/manual-regression.yml`) is started from Actions with **Run workflow**. It uses Environment `test`, installs Chromium and system dependencies, and runs `npm run test:regression`. It uses the same TEST variable/secrets and concurrency group, and uploads `playwright-report/` and `test-results/`. It excludes the separate TEST Smoke cases.
-- **Manual Production Smoke** (`.github/workflows/manual-smoke.yml`) is started from Actions with **Run workflow** and uses Environment `production`. It validates the `BASE_URL` environment variable, then runs `npm run test:smoke`, which pins the Production API origin and selects only the read-only `/api/health` and `/api/health/db` checks. It does not run CRUD or Regression tests. The workflow uploads the HTML report.
+- **PR Validation** (`.github/workflows/pr-validation.yml`) runs TypeScript validation for pull requests targeting `main`. For same-repository pull requests, it also runs `npm run test:test-smoke` against TEST under GitHub Environment `test`. Fork pull requests receive only the secret-free type-check job. The TEST Smoke HTML report and results are uploaded as artifacts.
+- **Manual TEST Smoke** (`.github/workflows/manual-test-smoke.yml`) is available from Actions with **Run workflow** after the workflow has been committed and pushed. It uses Environment `test`, maps `BASE_URL` and the existing `DB_*` secrets, sets `FRONTEND_URL` to the approved TEST frontend, installs Chromium and its system dependencies, and runs `npm run test:test-smoke`. It serializes against the other TEST workflow using `qa-crud-lab-test-environment` and uploads `playwright-report-test-smoke/` and `test-results-test-smoke/` in an artifact named with the run ID.
+- **Manual TEST Regression** (`.github/workflows/manual-regression.yml`) is started from Actions with **Run workflow**. It uses Environment `test`, installs Chromium and system dependencies, and runs `npm run test:regression`. It uses the same TEST variable/secrets and concurrency group, and uploads `playwright-report/` and `test-results/` in an artifact named with the run ID. It excludes the separate TEST Smoke cases.
+- **Manual Production Smoke** (`.github/workflows/manual-smoke.yml`) is started from Actions with **Run workflow** and uses Environment `production`. It runs `npm run test:smoke`, which pins the approved Production API origin and selects only the read-only `/api/health` and `/api/health/db` checks. It does not use database secrets or a `BASE_URL` Environment variable, and does not run CRUD or Regression tests. The workflow uploads the HTML report in an artifact named with the run ID.
 
-For `test`, configure the GitHub Environment variable `BASE_URL` and secrets `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USER`, `DB_PASSWORD`, and `DB_SSL`. The TEST frontend URL is supplied by the workflows. For `production`, the manual smoke workflow expects a `BASE_URL` variable for its preflight; it does not need database secrets. Keep infrastructure tests local; no hosted workflow should run `npm run test:infra` or `npm run test:all`.
+For `test`, configure the GitHub Environment variable `BASE_URL` and secrets `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USER`, `DB_PASSWORD`, and `DB_SSL`. The TEST frontend URL is supplied by the workflows. Manual Production Smoke needs no Environment variables or database secrets because the `test:smoke` npm script pins the approved Production API URL. All three manual workflows grant only `contents: read`. Keep infrastructure tests local; no hosted workflow should run `npm run test:infra` or `npm run test:all`.
 
 Download HTML reports and failure evidence from the artifacts attached to each Actions run. The separate deployment-status workflow draft is not a manual workflow and is not covered by these manual workflow instructions.

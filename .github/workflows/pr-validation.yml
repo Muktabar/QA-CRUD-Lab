@@ -37,8 +37,8 @@ jobs:
       - name: Type-check Playwright suite
         run: npx tsc --noEmit
 
-  test-api-and-ui:
-    name: TEST API and UI tests
+  test-smoke:
+    name: TEST Smoke suite
     if: github.event.pull_request.head.repo.full_name == github.repository
     needs: typecheck
     runs-on: ubuntu-latest
@@ -67,23 +67,9 @@ jobs:
       - name: Install Chromium and system dependencies
         run: npx playwright install --with-deps chromium
 
-      - name: Run TEST API suite
-        run: npm run test:api -- --output test-results-api
+      - name: Run TEST Smoke suite
+        run: npm run test:test-smoke
         env:
-          PLAYWRIGHT_HTML_OUTPUT_DIR: playwright-report-api
-          BASE_URL: ${{ vars.BASE_URL }}
-          FRONTEND_URL: https://qa-crud-lab-test.vercel.app/
-          DB_HOST: ${{ secrets.DB_HOST }}
-          DB_PORT: ${{ secrets.DB_PORT }}
-          DB_NAME: ${{ secrets.DB_NAME }}
-          DB_USER: ${{ secrets.DB_USER }}
-          DB_PASSWORD: ${{ secrets.DB_PASSWORD }}
-          DB_SSL: ${{ secrets.DB_SSL }}
-
-      - name: Run TEST UI suite
-        run: npm run test:ui -- --output test-results-ui
-        env:
-          PLAYWRIGHT_HTML_OUTPUT_DIR: playwright-report-ui
           BASE_URL: ${{ vars.BASE_URL }}
           FRONTEND_URL: https://qa-crud-lab-test.vercel.app/
           DB_HOST: ${{ secrets.DB_HOST }}
@@ -99,10 +85,8 @@ jobs:
         with:
           name: playwright-pr-${{ github.event.pull_request.number }}
           path: |
-            tests/playwright-report-api/
-            tests/test-results-api/
-            tests/playwright-report-ui/
-            tests/test-results-ui/
+            tests/playwright-report-test-smoke/
+            tests/test-results-test-smoke/
           if-no-files-found: ignore
           retention-days: 14
 
@@ -111,23 +95,23 @@ jobs:
     if: always()
     needs:
       - typecheck
-      - test-api-and-ui
+      - test-smoke
     runs-on: ubuntu-latest
     timeout-minutes: 2
     steps:
       - name: Write workflow summary
         env:
           TYPECHECK_RESULT: ${{ needs.typecheck.result }}
-          TEST_RESULT: ${{ needs.test-api-and-ui.result }}
+          TEST_RESULT: ${{ needs.test-smoke.result }}
           IS_FORK: ${{ github.event.pull_request.head.repo.full_name != github.repository }}
         run: |
           {
             echo '## PR validation'
             echo "- Secret-free TypeScript validation: ${TYPECHECK_RESULT}"
             if [ "${IS_FORK}" = "true" ]; then
-              echo '- TEST API/UI integration tests: skipped for fork safety; rerun from a trusted same-repository branch after review.'
+              echo '- TEST Smoke integration tests: skipped for fork safety; rerun from a trusted same-repository branch after review.'
             else
-              echo "- TEST API/UI integration tests: ${TEST_RESULT}"
+              echo "- TEST Smoke integration tests: ${TEST_RESULT}"
               echo '- Download the Playwright HTML report and failure evidence from this run’s artifacts.'
             fi
           } >> "$GITHUB_STEP_SUMMARY"

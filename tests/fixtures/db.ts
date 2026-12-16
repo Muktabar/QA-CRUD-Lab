@@ -31,18 +31,6 @@ if (targetEnv === "test" || targetEnv === "local-infra") {
       "Use a dedicated test database; do not run destructive tests against development/demo data.",
     );
   }
-} else {
-  const productionDatabaseName = process.env.PRODUCTION_DB_NAME;
-  if (!productionDatabaseName) {
-    throw new Error(
-      "Safety stop: PRODUCTION_DB_NAME must be configured for TARGET_ENV=production.",
-    );
-  }
-  if (databaseName !== productionDatabaseName) {
-    throw new Error(
-      "Safety stop: DB_NAME must exactly match PRODUCTION_DB_NAME for TARGET_ENV=production.",
-    );
-  }
 }
 
 export const db = new Pool({
