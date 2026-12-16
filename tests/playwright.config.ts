@@ -4,10 +4,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 const configDirectory = path.dirname(fileURLToPath(import.meta.url));
-
-dotenv.config({
-  path: path.join(configDirectory, ".env"),
-});
+dotenv.config({ path: path.join(configDirectory, ".env") });
 
 const target = process.env.TARGET_ENV;
 const baseURL = process.env.BASE_URL;
@@ -26,7 +23,6 @@ switch (target) {
     testMatch = "api/employees.positive.spec.ts";
     grep = /@production-smoke/;
     break;
-
   case "test":
     if (testSuite === "test-smoke") {
       grep = /@test-smoke/;
@@ -39,16 +35,21 @@ switch (target) {
       );
     }
     break;
-
   case "local-infra":
     grep = /@infrastructure/;
     break;
-
   default:
     throw new Error("Safety stop: invalid TARGET_ENV.");
 }
 
 const isTestSmoke = target === "test" && testSuite === "test-smoke";
+const reportGroup = target === "production"
+  ? "production-smoke"
+  : isTestSmoke
+    ? "test-smoke"
+    : target === "local-infra"
+      ? "infrastructure"
+      : "regression";
 
 export default defineConfig({
   testDir: ".",
@@ -61,9 +62,7 @@ export default defineConfig({
   fullyParallel: false,
   workers: 1,
   timeout: 30_000,
-  expect: {
-    timeout: 5_000,
-  },
+  expect: { timeout: 5_000 },
   reporter: [
     ["list"],
     [
@@ -72,6 +71,13 @@ export default defineConfig({
         outputFolder: process.env.PLAYWRIGHT_HTML_OUTPUT_DIR ??
           (isTestSmoke ? "playwright-report-test-smoke" : "playwright-report"),
         open: "never",
+      },
+    ],
+    [
+      "junit",
+      {
+        outputFile: process.env.PLAYWRIGHT_JUNIT_OUTPUT_FILE ??
+          `test-results-${reportGroup}/junit.xml`,
       },
     ],
   ],
