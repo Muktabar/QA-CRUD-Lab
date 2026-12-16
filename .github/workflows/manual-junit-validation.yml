@@ -41,13 +41,12 @@ jobs:
       - name: Run BE-POS-006 only
         run: npm run test:smoke:integration
 
-      - name: Report BE-POS-006 result to Jira
+      - name: Report Playwright result to Jira
         if: always()
         env:
           JIRA_BASE_URL: ${{ secrets.JIRA_BASE_URL }}
           JIRA_EMAIL: ${{ secrets.JIRA_EMAIL }}
           JIRA_API_TOKEN: ${{ secrets.JIRA_API_TOKEN }}
-          JIRA_TEST_ID: BE-POS-006
           JUNIT_FILE: test-results-production-smoke/junit.xml
           GITHUB_RUN_ID: ${{ github.run_id }}
           GITHUB_REPOSITORY: ${{ github.repository }}
