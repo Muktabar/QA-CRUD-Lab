@@ -1,0 +1,46 @@
+name: Manual Jira Connection Check
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  jira-connection:
+    name: Verify Jira API credentials
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Check Jira credentials and read QACR-36
+        shell: bash
+        env:
+          JIRA_BASE_URL: ${{ secrets.JIRA_BASE_URL }}
+          JIRA_EMAIL: ${{ secrets.JIRA_EMAIL }}
+          JIRA_API_TOKEN: ${{ secrets.JIRA_API_TOKEN }}
+        run: |
+          set -euo pipefail
+
+          if [[ -z "${JIRA_BASE_URL}" || -z "${JIRA_EMAIL}" || -z "${JIRA_API_TOKEN}" ]]; then
+            echo "::error::One or more Jira repository secrets are missing."
+            exit 1
+          fi
+
+          response_file="$(mktemp)"
+          http_code="$(curl --silent --show-error \
+            --output "$response_file" \
+            --write-out "%{http_code}" \
+            --user "${JIRA_EMAIL}:${JIRA_API_TOKEN}" \
+            --header "Accept: application/json" \
+            "${JIRA_BASE_URL%/}/rest/api/3/issue/QACR-36?fields=summary,issuetype,status")"
+
+          if [[ "$http_code" != "200" ]]; then
+            echo "::error::Jira API request failed with HTTP $http_code."
+            jq -r '.errorMessages[]? // empty' "$response_file" || true
+            rm -f "$response_file"
+            exit 1
+          fi
+
+          echo "Jira authentication successful."
+          jq -r '"Issue: " + .key + " — " + .fields.summary + "\nType: " + .fields.issuetype.name + "\nStatus: " + .fields.status.name' "$response_file"
+          rm -f "$response_file"
