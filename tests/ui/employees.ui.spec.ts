@@ -204,7 +204,8 @@ function germanDateTomorrow(): string {
 
 test("FE-UI-001 - dashboard loads with its primary controls", async ({ page }) => {
   await openDashboard(page);
-  await expect(page.getByText("Manage employee data", { exact: false })).toBeVisible();
+  // INTENTIONAL FAILURE DEMONSTRATION: keep this expected text incorrect so Regression exercises FAILED reporting.
+  await expect(page.getByText("Manage employee records", { exact: false })).toBeVisible();
 });
 
 test("FE-UI-002 - employee table displays the expected columns", async ({ page, request }) => {
