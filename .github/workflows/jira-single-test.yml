@@ -1,0 +1,106 @@
+name: Jira — Run Single Test Case
+
+on:
+  workflow_dispatch:
+    inputs:
+      test_id:
+        description: Stable Automation Reference from the Jira Test Case
+        required: true
+        type: choice
+        options:
+          - BE-POS-006
+      jira_issue_key:
+        description: Jira Test Case issue key
+        required: true
+        type: string
+        default: QACR-36
+
+permissions:
+  contents: read
+
+concurrency:
+  group: qa-crud-lab-production-smoke
+  cancel-in-progress: false
+
+jobs:
+  single-test:
+    name: Run ${{ inputs.test_id }} from Jira
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment: production
+    defaults:
+      run:
+        working-directory: tests
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Validate Jira request against the allowlist
+        shell: bash
+        env:
+          TEST_ID: ${{ inputs.test_id }}
+          JIRA_ISSUE_KEY: ${{ inputs.jira_issue_key }}
+        run: |
+          set -euo pipefail
+          expected_issue="$(node --input-type=module -e 'import mapping from "./scripts/jira-test-mapping.json" with { type: "json" }; console.log(mapping[process.env.TEST_ID] ?? "")')"
+          if [[ -z "$expected_issue" || "$expected_issue" != "$JIRA_ISSUE_KEY" ]]; then
+            echo "::error::The Test ID and Jira issue key do not match the repository allowlist."
+            exit 1
+          fi
+          if [[ "$TEST_ID" != "BE-POS-006" ]]; then
+            echo "::error::This first Jira-triggered workflow currently permits BE-POS-006 only."
+            exit 1
+          fi
+          echo "Validated $TEST_ID → $JIRA_ISSUE_KEY."
+
+      - name: Set up Node.js 24
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: tests/package-lock.json
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Install Chromium and system dependencies
+        run: npx playwright install --with-deps chromium
+
+      - name: Run the requested Test Case
+        run: npm run test:smoke:integration
+
+      - name: Report result and execution history to Jira
+        if: always()
+        env:
+          JIRA_BASE_URL: ${{ secrets.JIRA_BASE_URL }}
+          JIRA_EMAIL: ${{ secrets.JIRA_EMAIL }}
+          JIRA_API_TOKEN: ${{ secrets.JIRA_API_TOKEN }}
+          JUNIT_FILE: test-results-production-smoke/junit.xml
+          GITHUB_RUN_ID: ${{ github.run_id }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+        run: node scripts/report-junit-to-jira.mjs
+
+      - name: Upload Playwright report and failure evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: jira-single-test-${{ inputs.test_id }}-${{ github.run_id }}
+          path: |
+            tests/playwright-report/
+            tests/test-results-production-smoke/
+          if-no-files-found: ignore
+          retention-days: 14
+
+      - name: Write workflow summary
+        if: always()
+        env:
+          TEST_ID: ${{ inputs.test_id }}
+          JIRA_ISSUE_KEY: ${{ inputs.jira_issue_key }}
+          RESULT: ${{ job.status }}
+        run: |
+          {
+            echo "## Jira-triggered single Test Case"
+            echo "- Test ID: ${TEST_ID}"
+            echo "- Jira issue: ${JIRA_ISSUE_KEY}"
+            echo "- Workflow result: ${RESULT}"
+          } >> "$GITHUB_STEP_SUMMARY"
