@@ -4,15 +4,16 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "test": "npm run test:regression",
+    "test": "npm run test:test-smoke && npm run test:regression",
     "test:smoke": "cross-env TARGET_ENV=production BASE_URL=https://qa-crud-lab-api.onrender.com playwright test",
-    "test:regression": "cross-env TARGET_ENV=test playwright test",
+    "test:test-smoke": "cross-env TARGET_ENV=test TEST_SUITE=test-smoke playwright test",
+    "test:regression": "cross-env TARGET_ENV=test TEST_SUITE=regression playwright test",
     "test:infra": "cross-env TARGET_ENV=local-infra BASE_URL=http://127.0.0.1:3000 RUN_INFRA_TESTS=true playwright test",
-    "test:api": "cross-env TARGET_ENV=test playwright test api",
-    "test:db": "cross-env TARGET_ENV=test playwright test database/persistence.spec.ts",
-    "test:ui": "cross-env TARGET_ENV=test playwright test ui",
-    "test:e2e": "cross-env TARGET_ENV=test playwright test e2e",
-    "test:all": "npm run test:regression && npm run test:infra",
+    "test:api": "cross-env TARGET_ENV=test TEST_SUITE=regression playwright test api",
+    "test:db": "cross-env TARGET_ENV=test TEST_SUITE=regression playwright test database/persistence.spec.ts",
+    "test:ui": "cross-env TARGET_ENV=test TEST_SUITE=regression playwright test ui",
+    "test:e2e": "cross-env TARGET_ENV=test TEST_SUITE=regression playwright test e2e",
+    "test:all": "npm test && npm run test:infra",
     "report": "playwright show-report"
   },
   "devDependencies": {

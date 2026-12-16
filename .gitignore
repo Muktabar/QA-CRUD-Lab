@@ -17,6 +17,8 @@ tests/test-results-api/
 tests/test-results-ui/
 tests/playwright-report-api/
 tests/playwright-report-ui/
+tests/test-results-test-smoke/
+tests/playwright-report-test-smoke/
 playwright/.cache/
 
 # Logs
@@ -40,3 +42,4 @@ Thumbs.db
 *.njsproj
 *.sln
 *.sw?
+.vercel
