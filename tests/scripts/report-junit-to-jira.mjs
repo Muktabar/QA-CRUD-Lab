@@ -89,7 +89,16 @@ async function reportOne(testCase) {
       fields: {
         customfield_10091: { value: testCase.result },
         customfield_10092: executedAt,
-        customfield_10093: testCase.errorMessage || null,
+        customfield_10093: testCase.errorMessage
+          ? {
+              type: "doc",
+              version: 1,
+              content: [{
+                type: "paragraph",
+                content: [{ type: "text", text: testCase.errorMessage }],
+              }],
+            }
+          : null,
         customfield_10094: runUrl,
       },
     }),
