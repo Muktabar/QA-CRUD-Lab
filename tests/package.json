@@ -6,6 +6,7 @@
   "scripts": {
     "test": "npm run test:test-smoke && npm run test:regression",
     "test:smoke": "cross-env TARGET_ENV=production BASE_URL=https://qa-crud-lab-api.onrender.com playwright test",
+    "test:smoke:integration": "cross-env TARGET_ENV=production BASE_URL=https://qa-crud-lab-api.onrender.com playwright test --grep BE-POS-006",
     "test:test-smoke": "cross-env TARGET_ENV=test TEST_SUITE=test-smoke playwright test",
     "test:regression": "cross-env TARGET_ENV=test TEST_SUITE=regression playwright test",
     "test:infra": "cross-env TARGET_ENV=local-infra BASE_URL=http://127.0.0.1:3000 RUN_INFRA_TESTS=true playwright test",
