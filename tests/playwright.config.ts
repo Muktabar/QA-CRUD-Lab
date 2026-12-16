@@ -49,7 +49,9 @@ const isTestSmoke = target === "test" && testSuite === "test-smoke";
 export default defineConfig({
   testDir: ".",
   globalSetup: "./global-setup.ts",
-  testMatch: "**/*.spec.ts",
+  testMatch: target === "production"
+    ? "api/production-smoke.spec.ts"
+    : "**/*.spec.ts",
   grep,
   outputDir: process.env.PLAYWRIGHT_OUTPUT_DIR ??
     (isTestSmoke ? "test-results-test-smoke" : "test-results"),
