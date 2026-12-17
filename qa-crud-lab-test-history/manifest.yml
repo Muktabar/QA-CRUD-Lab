@@ -10,6 +10,8 @@ modules:
   jira:projectPage:
     - key: workflow-exec-report
       resource: workflow-report
+      resolver:
+        function: resolver
       render: native
       title: Workflow Execution Report
 
