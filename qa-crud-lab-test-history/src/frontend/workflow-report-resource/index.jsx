@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { invoke } from '@forge/bridge';
 
 import ForgeReconciler, {
@@ -10,6 +10,12 @@ import ForgeReconciler, {
   useProductContext,
 } from '@forge/react';
 
+const WORKFLOW_GROUPS = [
+  { key: 'TEST_SMOKE', label: 'TEST Smoke' },
+  { key: 'TEST_REGRESSION', label: 'TEST Regression' },
+  { key: 'SINGLE_TEST', label: 'Single Test' },
+];
+
 function formatDate(value) {
   if (!value) return 'Unknown';
   const date = new Date(value);
@@ -19,11 +25,12 @@ function formatDate(value) {
 function WorkflowExecution({ execution }) {
   const counts = execution.counts ?? {};
   const status = execution.workflowStatus ?? 'UNKNOWN';
+  const runNumber = execution.runNumber ? `#${execution.runNumber}` : '';
+  const title = [execution.workflowName, runNumber].filter(Boolean).join(' ');
 
   return (
     <Stack space="space.100">
-      <Heading as="h3">{execution.workflowName}</Heading>
-      <Text>Type: {execution.workflowType} · Environment: {execution.environment}</Text>
+      <Heading as="h3">{title}</Heading>
       <Text>Result: {status} · Attempt: {execution.runAttempt}</Text>
       <Text>
         Tests: {counts.total ?? 0} total · {counts.passed ?? 0} passed · {counts.failed ?? 0} failed · {counts.errors ?? 0} errors · {counts.skipped ?? 0} skipped
@@ -43,6 +50,7 @@ function App() {
   const [records, setRecords] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const [expandedGroups, setExpandedGroups] = useState({ TEST_SMOKE: true });
 
   const loadExecutions = useCallback(async () => {
     if (!projectKey) return;
@@ -63,6 +71,21 @@ function App() {
     loadExecutions();
   }, [loadExecutions]);
 
+  const groupedRecords = useMemo(() => {
+    const groups = Object.fromEntries(WORKFLOW_GROUPS.map(group => [group.key, []]));
+    for (const record of records) {
+      if (groups[record.workflowType]) groups[record.workflowType].push(record);
+    }
+    for (const group of Object.values(groups)) {
+      group.sort((a, b) => Date.parse(b.startedAt) - Date.parse(a.startedAt));
+    }
+    return groups;
+  }, [records]);
+
+  const toggleGroup = (key) => {
+    setExpandedGroups(current => ({ ...current, [key]: !current[key] }));
+  };
+
   return (
     <Stack space="space.300">
       <Heading as="h1">Workflow Execution Report</Heading>
@@ -72,15 +95,30 @@ function App() {
       </Button>
       {loading && <Text>Loading workflow executions...</Text>}
       {error && <Text>Error: {error}</Text>}
-      {!loading && !error && records.length === 0 && (
-        <Text>No workflow executions have been recorded yet.</Text>
-      )}
-      {!error && records.map((execution) => (
-        <Stack key={execution.id} space="space.200">
-          <WorkflowExecution execution={execution} />
-          <Text>────────────────────────────────</Text>
-        </Stack>
-      ))}
+      {!loading && !error && WORKFLOW_GROUPS.map(group => {
+        const executions = groupedRecords[group.key];
+        const expanded = Boolean(expandedGroups[group.key]);
+        return (
+          <Stack key={group.key} space="space.200">
+            <Button
+              appearance="subtle"
+              onClick={() => toggleGroup(group.key)}
+              isDisabled={loading}
+            >
+              {expanded ? '▼' : '▶'} {group.label} ({executions.length})
+            </Button>
+            {expanded && executions.length === 0 && (
+              <Text>No executions recorded.</Text>
+            )}
+            {expanded && executions.map(execution => (
+              <Stack key={execution.id} space="space.200">
+                <WorkflowExecution execution={execution} />
+                <Text>────────────────────────────────</Text>
+              </Stack>
+            ))}
+          </Stack>
+        );
+      })}
     </Stack>
   );
 }
