@@ -41,6 +41,7 @@ function WorkflowExecution({ execution }) {
       <Text>Branch: {execution.branch}</Text>
       <Text>Commit: {execution.commitSha}</Text>
       {execution.runUrl && <Link href={execution.runUrl}>Open GitHub Actions run</Link>}
+      {execution.reportUrl && <Link href={execution.reportUrl}>Download Playwright report</Link>}
       <Text>Execution ID: {execution.runId}-{execution.runAttempt}</Text>
     </Stack>
   );
