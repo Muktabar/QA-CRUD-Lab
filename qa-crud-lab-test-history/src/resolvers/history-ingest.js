@@ -170,7 +170,7 @@ function validateWorkflowRecord(record) {
       const reportUrl = new URL(record.reportUrl);
       if (reportUrl.protocol !== 'https:' || reportUrl.hostname !== 'github.com' ||
           !reportUrl.pathname.startsWith(`/${record.repository}/actions/runs/${record.runId}/artifacts/`) ||
-          !/\\d+$/.test(reportUrl.pathname)) return false;
+          !/\d+$/.test(reportUrl.pathname)) return false;
     } catch { return false; }
   }
   for (const field of ['startedAt', 'finishedAt']) {
