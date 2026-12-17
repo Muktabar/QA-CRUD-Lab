@@ -66,7 +66,7 @@ function validateRecord(record) {
 
   if (
     typeof record.testId !== 'string' ||
-    !/^[A-Z]{2,8}-[A-Z0-9-]{2,40}$/.test(record.testId)
+    !/^[A-Z][A-Z0-9]{1,7}-[A-Z0-9-]{2,40}$/.test(record.testId)
   ) {
     return false;
   }
