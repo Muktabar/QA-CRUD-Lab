@@ -245,12 +245,20 @@ function App() {
     const readiness = counts.failed > 0 || counts.errors > 0 ||
       counts.missing > 0 || counts.stale > 0 ? 'NOT READY' : 'READY';
 
+    const latestWorkflow = workflowRecords
+      .filter((workflow) => ['TEST_SMOKE', 'TEST_REGRESSION', 'SINGLE_TEST'].includes(workflow.workflowType))
+      .sort((a, b) => {
+        const timeDifference = Date.parse(b.startedAt) - Date.parse(a.startedAt);
+        return timeDifference || (b.runAttempt ?? 0) - (a.runAttempt ?? 0);
+      })[0] ?? null;
+
     return {
       rows: rows.sort((a, b) => a.testId.localeCompare(b.testId)),
       excludedCount: excluded.length,
       supersededCount: issues.length - canonical.length,
       counts,
       readiness,
+      latestWorkflow,
     };
   }, [issues, workflowRecords, generatedAt]);
 
@@ -304,11 +312,23 @@ function App() {
             <Lozenge appearance="moved">{report.counts.stale} Stale</Lozenge>
           </Inline>
 
-          <Text>
-            Scope: {report.counts.total} Test Cases · {report.excludedCount} opt-in /
-            infrastructure excluded · {report.supersededCount} duplicate /
-            superseded excluded · {report.counts.openBugLinks} distinct open linked Bugs
-          </Text>
+          <Inline space="space.200" alignBlock="center">
+            <Text>
+              Scope: {report.counts.total} Test Cases · {report.excludedCount} opt-in /
+              infrastructure excluded · {report.supersededCount} duplicate /
+              superseded excluded · {report.counts.openBugLinks} distinct open linked Bugs
+            </Text>
+            {report.latestWorkflow?.reportUrl && (
+              <Link href={report.latestWorkflow.reportUrl} openNewTab>
+                Latest Playwright report
+              </Link>
+            )}
+            {report.latestWorkflow?.runUrl && (
+              <Link href={report.latestWorkflow.runUrl} openNewTab>
+                Latest GitHub Actions run
+              </Link>
+            )}
+          </Inline>
 
           <Heading as="h2">Test Case evidence</Heading>
           <DynamicTable
@@ -319,7 +339,6 @@ function App() {
                 { key: 'result', content: 'Latest TEST result' },
                 { key: 'executed', content: 'Executed' },
                 { key: 'bugs', content: 'Open Bugs' },
-                { key: 'evidence', content: 'Playwright report' },
               ],
             }}
             rows={report.rows.map((row) => {
@@ -366,24 +385,7 @@ function App() {
                     key: 'bugs',
                     content: bugLinks.length ? <Stack space="space.050">{bugLinks}</Stack> : <Text>—</Text>,
                   },
-                  {
-                    key: 'evidence',
-                    content: (
-                      <Stack space="space.050">
-                        {row.reportUrl && (
-                          <Link href={row.reportUrl} openNewTab>
-                            Download Playwright report
-                          </Link>
-                        )}
-                        {row.runUrl && (
-                          <Link href={row.runUrl} openNewTab>
-                            GitHub Actions run
-                          </Link>
-                        )}
-                        {!row.reportUrl && !row.runUrl && <Text>—</Text>}
-                      </Stack>
-                    ),
-                  },
+
                 ],
               };
             })}
