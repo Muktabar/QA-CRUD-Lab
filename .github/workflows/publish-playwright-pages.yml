@@ -1,0 +1,175 @@
+name: Publish Playwright Report to GitHub Pages
+
+on:
+  workflow_run:
+    workflows:
+      - Manual TEST Smoke
+      - Manual TEST Regression
+    types:
+      - completed
+    branches:
+      - main
+
+permissions:
+  contents: read
+
+concurrency:
+  group: github-pages-playwright-report
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    name: Publish sanitized Playwright summary
+    if: >-
+      github.event.workflow_run.head_branch == 'main' &&
+      (github.event.workflow_run.conclusion == 'success' ||
+       github.event.workflow_run.conclusion == 'failure')
+    runs-on: ubuntu-latest
+    permissions:
+      actions: read
+      pages: write
+      id-token: write
+
+    steps:
+      - name: Download report artifact from the completed test run
+        uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          run-id: ${{ github.event.workflow_run.id }}
+          path: downloaded-artifacts
+
+      - name: Build sanitized public HTML summary
+        env:
+          SOURCE_WORKFLOW: ${{ github.event.workflow_run.name }}
+          SOURCE_RUN_NUMBER: ${{ github.event.workflow_run.run_number }}
+          SOURCE_RUN_ID: ${{ github.event.workflow_run.id }}
+          SOURCE_RUN_ATTEMPT: ${{ github.event.workflow_run.run_attempt }}
+          SOURCE_CONCLUSION: ${{ github.event.workflow_run.conclusion }}
+          SOURCE_BRANCH: ${{ github.event.workflow_run.head_branch }}
+          SOURCE_SHA: ${{ github.event.workflow_run.head_sha }}
+          SOURCE_CREATED_AT: ${{ github.event.workflow_run.updated_at }}
+          SOURCE_HTML_URL: ${{ github.event.workflow_run.html_url }}
+        run: |
+          python - <<'PY'
+          import html
+          import os
+          import pathlib
+          import re
+          import xml.etree.ElementTree as ET
+
+          root = pathlib.Path("downloaded-artifacts")
+          junit_files = list(root.rglob("junit.xml"))
+          if len(junit_files) != 1:
+              raise SystemExit(
+                  f"Expected exactly one JUnit XML file in the uploaded artifact; found {len(junit_files)}."
+              )
+
+          xml_root = ET.parse(junit_files[0]).getroot()
+          cases = list(xml_root.iter("testcase"))
+          if not cases:
+              raise SystemExit("JUnit report contains no test cases; refusing to publish an empty report.")
+
+          results = []
+          for case in cases:
+              if case.find("failure") is not None or case.find("error") is not None:
+                  outcome = "FAILED"
+              elif case.find("skipped") is not None:
+                  outcome = "SKIPPED"
+              else:
+                  outcome = "PASSED"
+
+              # Publish only stable automation IDs and outcomes. Do not publish
+              # test input values, assertion messages, stdout, URLs or attachments.
+              text = " ".join((case.get("name") or "", case.get("classname") or ""))
+              match = re.search(r"\b(?:BE-(?:POS|NEG|DB)|FE-UI|E2E)-\d{3}\b", text)
+              test_id = match.group(0) if match else "AUTOMATED-TEST"
+              results.append((test_id, outcome, float(case.get("time") or 0)))
+
+          passed = sum(1 for _, status, _ in results if status == "PASSED")
+          failed = sum(1 for _, status, _ in results if status == "FAILED")
+          skipped = sum(1 for _, status, _ in results if status == "SKIPPED")
+          total = len(results)
+
+          def safe(value):
+              return html.escape(str(value), quote=True)
+
+          rows = "\n".join(
+              f"<tr><td>{safe(test_id)}</td><td class=\"{status.lower()}\">{status}</td><td>{duration:.2f}s</td></tr>"
+              for test_id, status, duration in results
+          )
+
+          workflow = os.environ["SOURCE_WORKFLOW"]
+          conclusion = os.environ["SOURCE_CONCLUSION"].upper()
+          run_url = os.environ["SOURCE_HTML_URL"]
+          created = os.environ["SOURCE_CREATED_AT"]
+          run_number = os.environ["SOURCE_RUN_NUMBER"]
+          attempt = os.environ["SOURCE_RUN_ATTEMPT"]
+          branch = os.environ["SOURCE_BRANCH"]
+          sha = os.environ["SOURCE_SHA"][:7]
+
+          document = f"""<!doctype html>
+          <html lang="en">
+          <head>
+            <meta charset="utf-8">
+            <meta name="viewport" content="width=device-width, initial-scale=1">
+            <meta name="robots" content="noindex">
+            <title>QA-CRUD-Lab | Playwright report</title>
+            <style>
+              :root {{ color-scheme: light; font-family: Inter, system-ui, sans-serif; }}
+              body {{ max-width: 980px; margin: 40px auto; padding: 0 20px; color: #172033; background: #f6f8fb; }}
+              header, .panel {{ background: white; border: 1px solid #dce2ea; border-radius: 12px; padding: 24px; margin-bottom: 18px; }}
+              h1 {{ margin: 0 0 8px; }} .muted {{ color: #5b6575; }}
+              .metrics {{ display: flex; flex-wrap: wrap; gap: 12px; margin-top: 20px; }}
+              .metric {{ min-width: 110px; padding: 14px; border-radius: 8px; background: #f1f4f8; }}
+              .metric strong {{ display: block; font-size: 1.5rem; }}
+              table {{ width: 100%; border-collapse: collapse; background: white; }}
+              th, td {{ text-align: left; padding: 11px 12px; border-bottom: 1px solid #e6eaf0; }}
+              th {{ background: #f1f4f8; }} .passed {{ color: #137547; }} .failed {{ color: #b42318; }} .skipped {{ color: #7a5a00; }}
+              a {{ color: #175cd3; }} footer {{ margin: 20px 0 40px; font-size: .9rem; }}
+              @media (max-width: 600px) {{ body {{ margin-top: 20px; }} header, .panel {{ padding: 16px; }} }}
+            </style>
+          </head>
+          <body>
+            <header>
+              <p class="muted">QA-CRUD-Lab · Public, sanitized execution summary</p>
+              <h1>Playwright test report</h1>
+              <p>{safe(workflow)} · Run #{safe(run_number)} (attempt {safe(attempt)}) · {safe(conclusion)}</p>
+              <p class="muted">Completed: {safe(created)} · Branch: {safe(branch)} · Commit: {safe(sha)}</p>
+              <div class="metrics">
+                <div class="metric"><strong>{total}</strong>Total</div>
+                <div class="metric"><strong class="passed">{passed}</strong>Passed</div>
+                <div class="metric"><strong class="failed">{failed}</strong>Failed</div>
+                <div class="metric"><strong class="skipped">{skipped}</strong>Skipped</div>
+              </div>
+            </header>
+            <section class="panel">
+              <h2>Test results</h2>
+              <p class="muted">Only stable test IDs, outcomes and durations are shown. Test data, error messages, screenshots and traces are deliberately excluded.</p>
+              <table>
+                <thead><tr><th>Test ID</th><th>Result</th><th>Duration</th></tr></thead>
+                <tbody>{rows}</tbody>
+              </table>
+            </section>
+            <footer>
+              <a href="{safe(run_url)}">Open original GitHub Actions run</a>.
+              This page is a public summary, not the full interactive Playwright report.
+            </footer>
+          </body>
+          </html>"""
+
+          site = pathlib.Path("public-site")
+          site.mkdir(exist_ok=True)
+          (site / "index.html").write_text(document, encoding="utf-8")
+          PY
+
+      - name: Configure GitHub Pages
+        uses: actions/configure-pages@v5
+
+      - name: Upload Pages artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: public-site
+
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
