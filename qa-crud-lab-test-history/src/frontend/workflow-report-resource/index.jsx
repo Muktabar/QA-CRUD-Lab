@@ -50,7 +50,7 @@ function App() {
   const [records, setRecords] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
-  const [expandedGroups, setExpandedGroups] = useState({ TEST_SMOKE: true });
+  const [expandedGroups, setExpandedGroups] = useState({});
 
   const loadExecutions = useCallback(async () => {
     if (!projectKey) return;
