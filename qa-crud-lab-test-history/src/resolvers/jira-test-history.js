@@ -36,4 +36,24 @@ resolver.define('getExecutionHistory', async (req) => {
   };
 });
 
+
+resolver.define('getWorkflowExecutions', async (req) => {
+  const projectKey = req.context?.extension?.project?.key;
+  if (projectKey !== 'QACR') {
+    throw new Error('Invalid or missing Jira project context.');
+  }
+
+  const result = await kvs
+    .query()
+    .where('key', WhereConditions.beginsWith(`workflow-execution#${projectKey}#`))
+    .limit(100)
+    .getMany();
+
+  const records = result.results
+    .map((item) => item.value)
+    .sort((a, b) => Date.parse(b.startedAt) - Date.parse(a.startedAt));
+
+  return { projectKey, records };
+});
+
 export const handler = resolver.getDefinitions();

@@ -76,6 +76,10 @@ jobs:
       - name: Install Chromium
         run: npx playwright install chromium
 
+      - name: Capture workflow start time
+        id: execution-start
+        run: echo "started_at=$(date -u +'%Y-%m-%dT%H:%M:%SZ')" >> "$GITHUB_OUTPUT"
+
       - name: Run the requested Test Case
         env:
           TEST_ID: ${{ inputs.test_id }}
@@ -116,6 +120,13 @@ jobs:
           GITHUB_RUN_ATTEMPT: ${{ github.run_attempt }}
           GITHUB_REPOSITORY: ${{ github.repository }}
 
+          WORKFLOW_TYPE: SINGLE_TEST
+          WORKFLOW_ENVIRONMENT: ${{ contains(fromJSON('["BE-POS-006","BE-POS-007"]'), inputs.test_id) && 'PRODUCTION' || 'TEST' }}
+          WORKFLOW_STATUS: ${{ job.status }}
+          WORKFLOW_STARTED_AT: ${{ steps.execution-start.outputs.started_at }}
+          GITHUB_WORKFLOW_NAME: ${{ github.workflow }}
+          GITHUB_REF_NAME: ${{ github.ref_name }}
+          GITHUB_SHA: ${{ github.sha }}
         run: node scripts/report-junit-to-jira.mjs
 
       - name: Upload Playwright report and failure evidence
