@@ -9,8 +9,8 @@ This package separates read-only Production availability checks, critical functi
 | `npm run test:smoke` | Production API only | Read-only | `BE-POS-006`, `BE-POS-007` |
 | `npm run test:smoke:integration` | Production API only | Read-only | `BE-POS-006` only; JUnit reporting validation |
 | `npm run test:test-smoke` | Approved TEST API, frontend, and database | Creates/updates/deletes isolated TEST records; E2E cases clean up in `finally` and verify persistence | `BE-POS-001`, `E2E-001`, `E2E-002`, `E2E-003` |
-| `npm run test:regression` | TEST | Functional tests may mutate isolated TEST records | API positive and negative, database persistence, all UI, and `E2E-004`; excludes both smoke groups and infrastructure |
-| `npm test` | TEST | Runs TEST Smoke followed by Regression | All 89 functional TEST cases across the two suites |
+| `npm run test:regression` | TEST | Functional tests may mutate isolated TEST records | All TEST functional tests, including the four TEST Smoke cases; excludes Production Smoke and infrastructure |
+| `npm test` | TEST | Runs the complete TEST functional suite once | All 93 functional TEST cases, including TEST Smoke |
 | `npm run test:infra` | Local Docker only | Restarts the local PostgreSQL container | `BE-DB-006` (opt-in) |
 | `npm run test:all` | TEST, then local Docker | Runs the complete TEST functional set, then restarts local PostgreSQL | Equivalent to `npm test` plus `BE-DB-006` |
 
@@ -30,14 +30,14 @@ Its HTML report and failure output are isolated in `playwright-report-test-smoke
 
 ### TEST Regression
 
-Regression excludes `@production-smoke`, `@test-smoke`, and `@infrastructure`. It covers:
+Regression excludes only `@production-smoke` and `@infrastructure`. It includes all four `@test-smoke` cases as well as the broader functional coverage. It covers:
 
 - API: `BE-NEG-001`–`BE-NEG-040` and `BE-POS-002`, `003`, `004`, `005`, `008` (45 tests).
 - Database persistence: `BE-DB-001`–`BE-DB-005` and `BE-DB-007` (6 tests).
 - UI: `FE-UI-001`–`FE-UI-033` (33 tests).
 - E2E: `E2E-004` invalid UI creation and database verification (1 test).
 
-This is the broader regression suite, separate from the four critical cases in TEST Smoke. `npm test` runs both without duplicating test cases.
+TEST Smoke is a subset of Regression, not a separate mutually exclusive group. `npm test` runs Regression once, so every functional testcase executes exactly once.
 
 ### Infrastructure
 
@@ -74,7 +74,7 @@ The following GitHub Actions workflows provide PR validation and manually trigge
 
 - **PR Validation** (`.github/workflows/pr-validation.yml`) runs TypeScript validation for pull requests targeting `main`. For same-repository pull requests, it also runs `npm run test:test-smoke` against TEST under GitHub Environment `test`. Fork pull requests receive only the secret-free type-check job. The TEST Smoke HTML report and results are uploaded as artifacts.
 - **Manual TEST Smoke** (`.github/workflows/manual-test-smoke.yml`) is available from Actions with **Run workflow** after the workflow has been committed and pushed. It uses Environment `test`, maps `BASE_URL` and the existing `DB_*` secrets, sets `FRONTEND_URL` to the approved TEST frontend, installs Chromium and its system dependencies, and runs `npm run test:test-smoke`. It serializes against the other TEST workflow using `qa-crud-lab-test-environment` and uploads the HTML report and results in an artifact named with the run ID.
-- **Manual TEST Regression** (`.github/workflows/manual-regression.yml`) is started from Actions with **Run workflow**. It uses Environment `test`, installs Chromium and system dependencies, and runs `npm run test:regression`. It uses the same TEST variable/secrets and concurrency group, and uploads the HTML report and results in an artifact named with the run ID. It excludes the separate TEST Smoke cases.
+- **Manual TEST Regression** (`.github/workflows/manual-regression.yml`) is started from Actions with **Run workflow**. It uses Environment `test`, installs Chromium and system dependencies, and runs `npm run test:regression`, including all `@test-smoke` cases. It uses the same TEST variable/secrets and concurrency group, and uploads the HTML report and results in an artifact named with the run ID. It excludes the separate TEST Smoke cases.
 - **Manual Production Smoke** (`.github/workflows/manual-smoke.yml`) is started from Actions with **Run workflow** and uses Environment `production`. It runs `npm run test:smoke`, which selects the two read-only `/api/health` and `/api/health/db` checks. It does not use database secrets or a `BASE_URL` Environment variable, and does not run CRUD or Regression tests.
 - **Manual JUnit Validation** (`.github/workflows/manual-junit-validation.yml`) is a separate manual workflow that runs only `BE-POS-006` against the approved Production API. It uploads the HTML report, JUnit XML and failure evidence. It does not call Jira yet; this first phase validates the reporting output before Jira result processing is introduced.
 
