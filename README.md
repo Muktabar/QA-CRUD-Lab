@@ -274,7 +274,7 @@ Do not delete old branches without comparing unique commits and checking open PR
 
 ## Jira project and navigation
 
-Jira site: https://muktabar79.atlassian.net  
+Jira: private Jira Cloud demonstration project (not publicly linked).  
 Project key: QACR  
 Project: QA-CRUD-Lab
 
