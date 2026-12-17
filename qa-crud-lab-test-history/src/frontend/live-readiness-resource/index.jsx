@@ -194,6 +194,7 @@ function App() {
             workflowName: workflow.workflowName,
             workflowType: workflow.workflowType,
             runUrl: workflow.runUrl,
+            reportUrl: workflow.reportUrl ?? '',
             runId: workflow.runId,
             runAttempt: workflow.runAttempt,
           });
@@ -317,7 +318,7 @@ function App() {
                 { key: 'result', content: 'Latest TEST result' },
                 { key: 'executed', content: 'Executed' },
                 { key: 'bugs', content: 'Open Bugs' },
-                { key: 'evidence', content: 'Evidence' },
+                { key: 'evidence', content: 'Playwright report' },
               ],
             }}
             rows={report.rows.map((row) => {
@@ -366,9 +367,11 @@ function App() {
                   },
                   {
                     key: 'evidence',
-                    content: row.runUrl
-                      ? <Link href={row.runUrl}>GitHub run</Link>
-                      : <Text>—</Text>,
+                    content: row.reportUrl
+                      ? <Link href={row.reportUrl}>Download report</Link>
+                      : row.runUrl
+                        ? <Link href={row.runUrl}>GitHub run</Link>
+                        : <Text>—</Text>,
                   },
                 ],
               };
