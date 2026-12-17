@@ -39,7 +39,7 @@ function getCustomValue(value) {
 function isSuperseded(issue) {
   const summary = issue.fields?.summary ?? '';
   const labels = issue.fields?.labels ?? [];
-  return /\\b(duplicate|superseded)\\b/i.test(summary) ||
+  return /\b(duplicate|superseded)\b/i.test(summary) ||
     labels.some((label) => /^(duplicate|superseded)$/i.test(label));
 }
 
@@ -62,7 +62,7 @@ function getLinkedBugs(issue) {
       statusCategory: bug.fields?.status?.statusCategory?.key ?? '',
       priority: bug.fields?.priority?.name ?? 'Unprioritized',
       labels: bug.fields?.labels ?? [],
-      url: `https://${window.location.hostname}/browse/${bug.key}`,
+      url: \`https://\${window.location.hostname}/browse/\${bug.key}\`,
     }))
     .filter((bug) => !['done', 'completed'].includes(bug.statusCategory) &&
       !['Done', 'Closed', 'Resolved'].includes(bug.status));
@@ -121,13 +121,12 @@ function App() {
     setError('');
 
     try {
-      const jql = `project = ${PROJECT_KEY} AND issuetype = "Test Case" ORDER BY key ASC`;
+      const jql = \`project = \${PROJECT_KEY} AND issuetype = "Test Case" ORDER BY key ASC\`;
       const allIssues = [];
       let nextPageToken = null;
       let isLast = false;
 
-      // Jira's paginated search endpoint is used so the report includes the
-      // complete Test Case set rather than only the first page.
+      // Fetch every page so the denominator is the complete Test Case set.
       while (!isLast) {
         const params = new URLSearchParams({
           jql,
@@ -137,12 +136,12 @@ function App() {
         if (nextPageToken) params.set('nextPageToken', nextPageToken);
 
         const response = await requestJira(
-          `/rest/api/3/search/jql?${params.toString()}`,
+          \`/rest/api/3/search/jql?\${params.toString()}\`,
           { headers: { Accept: 'application/json' } }
         );
 
         if (!response.ok) {
-          throw new Error(`Jira search failed (HTTP ${response.status}).`);
+          throw new Error(\`Jira search failed (HTTP \${response.status}).\`);
         }
 
         const page = await response.json();
@@ -150,7 +149,6 @@ function App() {
         nextPageToken = page.nextPageToken ?? null;
         isLast = page.isLast === true || !nextPageToken;
 
-        // Safety guard against a malformed pagination response.
         if (allIssues.length > 2000) {
           throw new Error('Jira returned an unexpectedly large Test Case set.');
         }
@@ -190,7 +188,6 @@ function App() {
           latestByIssue.set(test.issueKey, {
             testId: test.testId,
             result: mapResult(test.result),
-            rawResult: test.result,
             executedAt: workflow.finishedAt || workflow.startedAt,
             workflowName: workflow.workflowName,
             workflowType: workflow.workflowType,
@@ -214,7 +211,6 @@ function App() {
       const age = evidence ? ageInDays(evidence.executedAt, now) : null;
       const stale = age !== null && age > FRESHNESS_DAYS;
       const status = !evidence ? 'NOT EXECUTED' : evidence.result;
-      const bugs = getLinkedBugs(issue);
 
       return {
         key: issue.key,
@@ -227,8 +223,8 @@ function App() {
         executedAt: evidence?.executedAt ?? null,
         workflowName: evidence?.workflowName ?? '',
         runUrl: evidence?.runUrl ?? '',
-        bugs,
-        jiraUrl: `https://${window.location.hostname}/browse/${issue.key}`,
+        bugs: getLinkedBugs(issue),
+        jiraUrl: \`https://\${window.location.hostname}/browse/\${issue.key}\`,
       };
     });
 
@@ -242,8 +238,8 @@ function App() {
       openBugLinks: new Set(rows.flatMap((row) => row.bugs.map((bug) => bug.key))).size,
     };
 
-    const readiness = counts.failed > 0 || counts.errors > 0 || counts.missing > 0 ||
-      counts.stale > 0 ? 'NOT READY' : 'READY';
+    const readiness = counts.failed > 0 || counts.errors > 0 ||
+      counts.missing > 0 || counts.stale > 0 ? 'NOT READY' : 'READY';
 
     return {
       rows: rows.sort((a, b) => a.testId.localeCompare(b.testId)),
@@ -379,8 +375,8 @@ function App() {
 
           <Text>
             Freshness threshold: {FRESHNESS_DAYS} days. Generated: {formatDate(generatedAt)}.
-            Open Bug links are shown separately and do not automatically block
-            readiness because release impact / criticality is not yet configured.
+            Open Bug links are visible but do not automatically block readiness
+            because release impact / criticality is not yet configured.
           </Text>
 
           {truncated && (
