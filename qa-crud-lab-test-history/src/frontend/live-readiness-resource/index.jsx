@@ -1,0 +1,404 @@
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { invoke, requestJira } from '@forge/bridge';
+
+import ForgeReconciler, {
+  Button,
+  DynamicTable,
+  Heading,
+  Inline,
+  Link,
+  Lozenge,
+  SectionMessage,
+  Spinner,
+  Stack,
+  Text,
+  useProductContext,
+} from '@forge/react';
+
+const PROJECT_KEY = 'QACR';
+const FRESHNESS_DAYS = 7;
+const JIRA_FIELDS = [
+  'summary',
+  'issuetype',
+  'labels',
+  'issuelinks',
+  'customfield_10090',
+  'customfield_10091',
+  'customfield_10092',
+  'customfield_10088',
+  'customfield_10089',
+];
+
+function getCustomValue(value) {
+  if (value && typeof value === 'object' && 'value' in value) {
+    return value.value;
+  }
+  return value ?? null;
+}
+
+function isSuperseded(issue) {
+  const summary = issue.fields?.summary ?? '';
+  const labels = issue.fields?.labels ?? [];
+  return /\\b(duplicate|superseded)\\b/i.test(summary) ||
+    labels.some((label) => /^(duplicate|superseded)$/i.test(label));
+}
+
+function isOptInInfrastructure(issue) {
+  const labels = issue.fields?.labels ?? [];
+  return labels.some((label) =>
+    ['opt-in', 'infrastructure', 'local-docker'].includes(label.toLowerCase())
+  );
+}
+
+function getLinkedBugs(issue) {
+  const links = issue.fields?.issuelinks ?? [];
+  return links
+    .map((link) => link.inwardIssue ?? link.outwardIssue)
+    .filter((linked) => linked?.fields?.issuetype?.name === 'Bug')
+    .map((bug) => ({
+      key: bug.key,
+      summary: bug.fields?.summary ?? 'Untitled Bug',
+      status: bug.fields?.status?.name ?? 'Unknown',
+      statusCategory: bug.fields?.status?.statusCategory?.key ?? '',
+      priority: bug.fields?.priority?.name ?? 'Unprioritized',
+      labels: bug.fields?.labels ?? [],
+      url: `https://${window.location.hostname}/browse/${bug.key}`,
+    }))
+    .filter((bug) => !['done', 'completed'].includes(bug.statusCategory) &&
+      !['Done', 'Closed', 'Resolved'].includes(bug.status));
+}
+
+function mapResult(result) {
+  switch (result) {
+    case 'PASSED': return 'PASSED';
+    case 'FAILED': return 'FAILED';
+    case 'ERROR': return 'ERROR';
+    case 'SKIPPED': return 'NOT EXECUTED';
+    default: return 'NOT EXECUTED';
+  }
+}
+
+function formatDate(value) {
+  if (!value) return 'Never';
+  const date = new Date(value);
+  return Number.isNaN(date.getTime()) ? value : date.toLocaleString();
+}
+
+function ageInDays(value, now) {
+  if (!value) return null;
+  const time = Date.parse(value);
+  if (!Number.isFinite(time)) return null;
+  return Math.max(0, (now - time) / 86400000);
+}
+
+function getStatusAppearance(status) {
+  if (status === 'PASSED') return 'success';
+  if (status === 'FAILED' || status === 'ERROR') return 'removed';
+  if (status === 'STALE') return 'moved';
+  return 'default';
+}
+
+function App() {
+  const context = useProductContext();
+  const projectKey = context?.extension?.project?.key;
+
+  const [issues, setIssues] = useState([]);
+  const [workflowRecords, setWorkflowRecords] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
+  const [error, setError] = useState('');
+  const [generatedAt, setGeneratedAt] = useState(null);
+  const [truncated, setTruncated] = useState(false);
+
+  const loadData = useCallback(async () => {
+    if (projectKey !== PROJECT_KEY) {
+      setError('Live Readiness is available only in the QACR project.');
+      setLoading(false);
+      return;
+    }
+
+    setRefreshing(true);
+    setError('');
+
+    try {
+      const jql = `project = ${PROJECT_KEY} AND issuetype = "Test Case" ORDER BY key ASC`;
+      const allIssues = [];
+      let nextPageToken = null;
+      let isLast = false;
+
+      // Jira's paginated search endpoint is used so the report includes the
+      // complete Test Case set rather than only the first page.
+      while (!isLast) {
+        const params = new URLSearchParams({
+          jql,
+          maxResults: '100',
+          fields: JIRA_FIELDS.join(','),
+        });
+        if (nextPageToken) params.set('nextPageToken', nextPageToken);
+
+        const response = await requestJira(
+          `/rest/api/3/search/jql?${params.toString()}`,
+          { headers: { Accept: 'application/json' } }
+        );
+
+        if (!response.ok) {
+          throw new Error(`Jira search failed (HTTP ${response.status}).`);
+        }
+
+        const page = await response.json();
+        allIssues.push(...(page.issues ?? []));
+        nextPageToken = page.nextPageToken ?? null;
+        isLast = page.isLast === true || !nextPageToken;
+
+        // Safety guard against a malformed pagination response.
+        if (allIssues.length > 2000) {
+          throw new Error('Jira returned an unexpectedly large Test Case set.');
+        }
+      }
+
+      const evidence = await invoke('getLiveReadinessExecutions');
+      setIssues(allIssues);
+      setWorkflowRecords(evidence.records ?? []);
+      setGeneratedAt(evidence.generatedAt ?? new Date().toISOString());
+      setTruncated(Boolean(evidence.truncated));
+    } catch (err) {
+      console.error('Failed to load Live Readiness data:', err);
+      setError(err?.message || 'Unable to load Live Readiness data.');
+    } finally {
+      setLoading(false);
+      setRefreshing(false);
+    }
+  }, [projectKey]);
+
+  useEffect(() => {
+    loadData();
+  }, [loadData]);
+
+  const report = useMemo(() => {
+    const now = generatedAt ? Date.parse(generatedAt) : Date.now();
+    const latestByIssue = new Map();
+
+    for (const workflow of workflowRecords) {
+      for (const test of workflow.tests ?? []) {
+        if (!test.issueKey || !test.testId) continue;
+        const previous = latestByIssue.get(test.issueKey);
+        const currentTime = Date.parse(workflow.startedAt);
+        const previousTime = previous ? Date.parse(previous.executedAt) : -1;
+
+        if (!previous || currentTime > previousTime ||
+          (currentTime === previousTime && workflow.runAttempt > previous.runAttempt)) {
+          latestByIssue.set(test.issueKey, {
+            testId: test.testId,
+            result: mapResult(test.result),
+            rawResult: test.result,
+            executedAt: workflow.finishedAt || workflow.startedAt,
+            workflowName: workflow.workflowName,
+            workflowType: workflow.workflowType,
+            runUrl: workflow.runUrl,
+            runId: workflow.runId,
+            runAttempt: workflow.runAttempt,
+          });
+        }
+      }
+    }
+
+    const canonical = issues.filter((issue) =>
+      issue.fields?.issuetype?.name === 'Test Case' && !isSuperseded(issue)
+    );
+
+    const inScope = canonical.filter((issue) => !isOptInInfrastructure(issue));
+    const excluded = canonical.filter(isOptInInfrastructure);
+
+    const rows = inScope.map((issue) => {
+      const evidence = latestByIssue.get(issue.key) ?? null;
+      const age = evidence ? ageInDays(evidence.executedAt, now) : null;
+      const stale = age !== null && age > FRESHNESS_DAYS;
+      const status = !evidence ? 'NOT EXECUTED' : evidence.result;
+      const bugs = getLinkedBugs(issue);
+
+      return {
+        key: issue.key,
+        summary: issue.fields?.summary ?? '',
+        testId: getCustomValue(issue.fields?.customfield_10090) ?? '',
+        layer: getCustomValue(issue.fields?.customfield_10088) ?? 'Unknown',
+        status,
+        stale,
+        age,
+        executedAt: evidence?.executedAt ?? null,
+        workflowName: evidence?.workflowName ?? '',
+        runUrl: evidence?.runUrl ?? '',
+        bugs,
+        jiraUrl: `https://${window.location.hostname}/browse/${issue.key}`,
+      };
+    });
+
+    const counts = {
+      total: rows.length,
+      passed: rows.filter((row) => row.status === 'PASSED' && !row.stale).length,
+      failed: rows.filter((row) => row.status === 'FAILED').length,
+      errors: rows.filter((row) => row.status === 'ERROR').length,
+      missing: rows.filter((row) => row.status === 'NOT EXECUTED').length,
+      stale: rows.filter((row) => row.stale).length,
+      openBugLinks: new Set(rows.flatMap((row) => row.bugs.map((bug) => bug.key))).size,
+    };
+
+    const readiness = counts.failed > 0 || counts.errors > 0 || counts.missing > 0 ||
+      counts.stale > 0 ? 'NOT READY' : 'READY';
+
+    return {
+      rows: rows.sort((a, b) => a.testId.localeCompare(b.testId)),
+      excludedCount: excluded.length,
+      supersededCount: issues.length - canonical.length,
+      counts,
+      readiness,
+    };
+  }, [issues, workflowRecords, generatedAt]);
+
+  if (loading) {
+    return (
+      <Stack space="space.200">
+        <Heading as="h1">Live Readiness</Heading>
+        <Inline space="space.100" alignBlock="center">
+          <Spinner />
+          <Text>Loading Jira Test Cases and TEST execution evidence...</Text>
+        </Inline>
+      </Stack>
+    );
+  }
+
+  return (
+    <Stack space="space.300">
+      <Inline alignBlock="center" spread="space-between">
+        <Heading as="h1">Live Readiness</Heading>
+        <Button onClick={loadData} isDisabled={refreshing}>
+          {refreshing ? 'Refreshing...' : 'Refresh'}
+        </Button>
+      </Inline>
+
+      <Text>
+        Release evidence view for QACR. Only TEST Smoke, TEST Regression and
+        Single Test workflows are eligible. Production Smoke and local
+        infrastructure runs are excluded.
+      </Text>
+
+      {error && <SectionMessage appearance="error"><Text>{error}</Text></SectionMessage>}
+
+      {!error && (
+        <>
+          <SectionMessage appearance={report.readiness === 'READY' ? 'success' : 'warning'}>
+            <Stack space="space.100">
+              <Heading as="h2">{report.readiness}</Heading>
+              <Text>
+                Conservative MVP rule: every in-scope Test Case must have a
+                passing TEST execution within the last {FRESHNESS_DAYS} days.
+                Failed, errored, missing or stale evidence prevents a READY result.
+              </Text>
+            </Stack>
+          </SectionMessage>
+
+          <Inline space="space.200" alignBlock="center">
+            <Lozenge appearance="success">{report.counts.passed} Passed</Lozenge>
+            <Lozenge appearance="removed">{report.counts.failed} Failed</Lozenge>
+            <Lozenge appearance="removed">{report.counts.errors} Errors</Lozenge>
+            <Lozenge appearance="default">{report.counts.missing} Missing</Lozenge>
+            <Lozenge appearance="moved">{report.counts.stale} Stale</Lozenge>
+          </Inline>
+
+          <Text>
+            Scope: {report.counts.total} Test Cases · {report.excludedCount} opt-in /
+            infrastructure excluded · {report.supersededCount} duplicate /
+            superseded excluded · {report.counts.openBugLinks} distinct open linked Bugs
+          </Text>
+
+          <Heading as="h2">Test Case evidence</Heading>
+          <DynamicTable
+            head={{
+              cells: [
+                { key: 'test', content: 'Test Case' },
+                { key: 'layer', content: 'Layer' },
+                { key: 'result', content: 'Latest TEST result' },
+                { key: 'executed', content: 'Executed' },
+                { key: 'bugs', content: 'Open Bugs' },
+                { key: 'evidence', content: 'Evidence' },
+              ],
+            }}
+            rows={report.rows.map((row) => {
+              const displayStatus = row.stale && row.status !== 'NOT EXECUTED'
+                ? 'STALE'
+                : row.status;
+              const bugLinks = row.bugs.map((bug) => (
+                <Text key={bug.key}>
+                  <Link href={bug.url}>{bug.key}</Link>
+                  {bug.labels.includes('simulated-defect') ? ' (demo)' : ''}
+                </Text>
+              ));
+
+              return {
+                key: row.key,
+                cells: [
+                  {
+                    key: 'test',
+                    content: (
+                      <Stack space="space.050">
+                        <Link href={row.jiraUrl}>{row.testId || row.key}</Link>
+                        <Text>{row.summary}</Text>
+                      </Stack>
+                    ),
+                  },
+                  { key: 'layer', content: <Text>{row.layer}</Text> },
+                  {
+                    key: 'result',
+                    content: (
+                      <Stack space="space.050">
+                        <Lozenge appearance={getStatusAppearance(displayStatus)}>
+                          {displayStatus}
+                        </Lozenge>
+                        {row.stale && row.status !== 'NOT EXECUTED' &&
+                          <Text>Last result: {row.status}</Text>}
+                      </Stack>
+                    ),
+                  },
+                  {
+                    key: 'executed',
+                    content: <Text>{formatDate(row.executedAt)}</Text>,
+                  },
+                  {
+                    key: 'bugs',
+                    content: bugLinks.length ? <Stack space="space.050">{bugLinks}</Stack> : <Text>—</Text>,
+                  },
+                  {
+                    key: 'evidence',
+                    content: row.runUrl
+                      ? <Link href={row.runUrl}>GitHub run</Link>
+                      : <Text>—</Text>,
+                  },
+                ],
+              };
+            })}
+          />
+
+          <Text>
+            Freshness threshold: {FRESHNESS_DAYS} days. Generated: {formatDate(generatedAt)}.
+            Open Bug links are shown separately and do not automatically block
+            readiness because release impact / criticality is not yet configured.
+          </Text>
+
+          {truncated && (
+            <SectionMessage appearance="warning">
+              <Text>
+                The stored workflow evidence reached the 1,000-record safety
+                limit. The report may not include older executions.
+              </Text>
+            </SectionMessage>
+          )}
+        </>
+      )}
+    </Stack>
+  );
+}
+
+ForgeReconciler.render(
+  <React.StrictMode>
+    <App />
+  </React.StrictMode>
+);
