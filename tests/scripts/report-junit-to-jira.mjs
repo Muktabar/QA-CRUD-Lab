@@ -70,13 +70,17 @@ function conciseFailure(message, detail) {
     extractLine(/(?:^|\n)\s*Timeout:\s*([^\n]+)/i) ||
     extractLine(/(?:timed out|timeout(?:\s+of)?|with timeout)\s+(\d+\s*ms)/i);
 
-  const rawLocation = decoded.match(
-    /(?:[A-Za-z]:)?[\w./\\-]*\b(?:tests[\/\\].*?\.spec\.ts|[\w.-]+\.spec\.ts):\d+(?::\d+)?/
-  )?.[0];
-  const location = rawLocation
-    ?.replace(/\\/g, "/")
-    .replace(/^.*?\bQA-CRUD-Lab\//, "")
-    .replace(/^.*?\b(tests\/)/, "$1");
+  // Prefer the stack frame for the failed assertion over the test declaration.
+  const stackLocation = decoded.match(
+    /\bat\s+.*?((?:tests[\\/]).*?\.spec\.ts):(\d+):(\d+)/i
+  );
+  const fallbackLocation = decoded.match(
+    /((?:tests[\\/]).*?\.spec\.ts):(\d+):(\d+)/i
+  );
+  const locationMatch = stackLocation ?? fallbackLocation;
+  const location = locationMatch
+    ? locationMatch[1].replace(/\\/g, "/") + ":" + locationMatch[2] + ":" + locationMatch[3]
+    : "";
 
   return [
     `Error: ${assertion.slice(0, 350)}`,
@@ -329,17 +333,12 @@ async function reportOne(testCase) {
             ? {
                 type: "doc",
                 version: 1,
-                content: [
-                  {
+                content: testCase.errorMessage
+                  .split(/\r?\n/)
+                  .map(line => ({
                     type: "paragraph",
-                    content: [
-                      {
-                        type: "text",
-                        text: testCase.errorMessage,
-                      },
-                    ],
-                  },
-                ],
+                    content: line ? [{ type: "text", text: line }] : [],
+                  })),
               }
             : null,
           customfield_10094: runUrl,
