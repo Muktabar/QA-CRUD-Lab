@@ -2,7 +2,7 @@
 
 End-to-end QA Automation and CI/CD portfolio project. It demonstrates requirements-driven testing of a full-stack Employee Management application across UI, REST API, end-to-end flows and PostgreSQL, with Playwright, GitHub Actions, Jira Cloud and Atlassian Forge.
 
-**Status:** Working pilot/reference implementation. TEST Smoke and TEST Regression have been executed in GitHub Actions; test outcomes are reported to Jira and individual execution history is stored in Forge. Workflow-level reporting is the current development phase.
+**Status:** Working pilot/reference implementation. TEST Smoke and TEST Regression workflow-level reporting have been verified in Jira. The project-level Workflow Execution Report groups runs by TEST Smoke, TEST Regression and Single Test. Jira-triggered TEST Single Test still needs end-to-end verification; Production Smoke workflow-level reporting is deferred. The next planned product phase is defect lifecycle and release-readiness reporting.
 
 ## Technology
 
@@ -61,7 +61,7 @@ Responsibility split:
 - **GitHub Actions:** orchestration and execution. Receives workflow_dispatch or pull-request events, prepares environments, runs Playwright and starts reporting.
 - **Playwright:** test engine. Selects tests, runs assertions and produces JUnit/HTML/failure evidence.
 - **Jira REST reporter:** updates latest execution fields on mapped Jira Test Cases.
-- **Forge app:** stores individual execution history in KVS and displays it on Jira Test Case issues.
+- **Forge app:** stores individual test history and parent workflow execution records in KVS. It displays per-test Test History on Jira Test Cases and project-wide Workflow Execution Report in Jira project navigation.
 - **PostgreSQL:** application database under test, not the execution-history store.
 
     Jira (manual trigger / Test Case)
@@ -199,7 +199,7 @@ Jira Automation rules dispatch their respective GitHub workflows. These Tasks ar
 ### Navigation
 
 - Open a Jira Test Case and select its Test History issue-activity tab to see historical executions for that test.
-- Workflow Execution Report is a planned project-level Jira navigation page showing workflow runs and their test results. It is currently being scaffolded on the feature branch; do not assume it is deployed or visible until Forge lint, deploy, install upgrade and UI verification succeed.
+- Workflow Execution Report is available in QA-CRUD-Lab project navigation. It groups TEST Smoke, TEST Regression and Single Test executions into independently collapsible sections (all collapsed by default), showing GitHub run number, attempt, outcome, test counts, branch, commit and GitHub Actions link. TEST Smoke and TEST Regression have been verified. Jira-triggered TEST Single Test still needs end-to-end verification; Production Smoke reporting is deferred.
 
 ## GitHub Actions workflows
 
@@ -226,9 +226,9 @@ The reporter:
 2. Extracts stable Test IDs from test names/class names.
 3. Maps each ID to a Jira issue using jira-test-mapping.json.
 4. Updates latest result, execution date, failure diagnostic and GitHub Actions URL.
-5. Sends an authenticated per-test record to the Forge webtrigger.
+5. Sends an authenticated per-test record to the Forge webtrigger, including an executionId linking it to its parent workflow run.\n6. Sends one workflow-level parent record with run number, run ID/attempt, workflow type, environment, branch, commit, run URL, timestamps and aggregate test counts.
 
-Jira Latest Automation Result is a snapshot, not full history. Forge KVS stores separate historical records so a later PASS does not erase an earlier FAIL. The Forge Test History panel displays those records on each Test Case.
+Jira Latest Automation Result is a snapshot, not full history. Forge KVS stores separate historical per-test records and parent workflow execution records so a later PASS does not erase an earlier FAIL. The Forge Test History panel displays per-test history on each Test Case; Workflow Execution Report displays workflow-level history in the Jira project.
 
 Result values include PASSED, FAILED, ERROR and SKIPPED. Jira Automation Status is separate from execution outcome.
 
@@ -251,7 +251,7 @@ Forge stores its ingestion token as an environment variable/secret. The GitHub s
 - Hosted test concurrency is limited to protect the shared TEST environment.
 - Infrastructure restart tests are local only.
 - Production testing is read-only.
-- Forge currently stores per-test history; workflow-level records/dashboard are the next enhancement.
+- Workflow-level reporting is verified for TEST Smoke and TEST Regression. Jira-triggered TEST Single Test remains to be verified end to end; Production Smoke workflow-level reporting is deferred.\n- Workflow Execution Report currently links to the GitHub Actions run. A direct Playwright HTML report artifact link is a planned enhancement; GitHub artifacts have finite retention and are not permanent report hosting.\n- Release Readiness and immutable Release Snapshots are planned, not implemented.
 - Production Smoke currently reports to Jira; verify Forge history ingestion before claiming Production runs are stored in Forge.
 - FE-UI-001 may intentionally contain a failure for demonstration. Check current source before treating a Regression failure as an application defect.
 - Test count changes over time; use actual JUnit output as authority.
