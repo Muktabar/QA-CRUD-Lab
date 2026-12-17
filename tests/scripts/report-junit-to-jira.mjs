@@ -62,11 +62,13 @@ function conciseFailure(message, detail) {
     return match?.[1]?.trim().replace(/\s+/g, " ") ?? "";
   };
 
-  const expected = extractLine(/(?:^|\n)\s*Expected:\s*([^\n]+)/i);
-  const received = extractLine(/(?:^|\n)\s*Received:\s*([^\n]+)/i);
+  const expected =
+    extractLine(/(?:^|\n)\s*Expected(?:\s+string)?:\s*([^\n]+)/i);
+  const received =
+    extractLine(/(?:^|\n)\s*Received(?:\s+string)?:\s*([^\n]+)/i);
   const timeout =
     extractLine(/(?:^|\n)\s*Timeout:\s*([^\n]+)/i) ||
-    extractLine(/(?:timed out|timeout(?:\s+of)?)\s+(\d+\s*ms)/i);
+    extractLine(/(?:timed out|timeout(?:\s+of)?|with timeout)\s+(\d+\s*ms)/i);
 
   const rawLocation = decoded.match(
     /(?:[A-Za-z]:)?[\w./\\-]*\b(?:tests[\/\\].*?\.spec\.ts|[\w.-]+\.spec\.ts):\d+(?::\d+)?/
@@ -123,7 +125,10 @@ function parseTestCases(xml) {
         );
 
         const detail = decodeXml(
-          (failure[3] ?? "").replace(/<[^>]*>/g, "\n")
+          (failure[3] ?? "")
+            .replace(/<!\[CDATA\[/g, "")
+            .replace(/\]\]>/g, "")
+            .replace(/<[^>]*>/g, "\n")
         );
 
         return {
