@@ -43,7 +43,7 @@ function attribute(tag, name) {
 
 function conciseFailure(message, detail) {
   const combined = [message, detail].filter(Boolean).join("\n");
-  const decoded = decodeXml(combined).replace(/\\r/g, "");
+  const decoded = decodeXml(combined).replace(/\r/g, "");
   const lines = decoded
     .split("\n")
     .map(line => line.trim())
@@ -51,37 +51,37 @@ function conciseFailure(message, detail) {
 
   // Playwright/JUnit may prefix the same assertion more than once.
   const assertionLine =
-    lines.find(line => /expect\\(|assertion|timed out|timeout/i.test(line)) ??
-    lines.find(line => /\\bError:/i.test(line)) ??
+    lines.find(line => /expect\(|assertion|timed out|timeout/i.test(line)) ??
+    lines.find(line => /\bError:/i.test(line)) ??
     lines[0] ??
     "Automated assertion failed.";
-  const assertion = assertionLine.replace(/^(?:Error:\\s*)+/i, "").trim();
+  const assertion = assertionLine.replace(/^(?:Error:\s*)+/i, "").trim();
 
   const extractLine = (pattern) => {
     const match = decoded.match(pattern);
-    return match?.[1]?.trim().replace(/\\s+/g, " ") ?? "";
+    return match?.[1]?.trim().replace(/\s+/g, " ") ?? "";
   };
 
-  const expected = extractLine(/(?:^|\\n)\\s*Expected:\\s*([^\\n]+)/i);
-  const received = extractLine(/(?:^|\\n)\\s*Received:\\s*([^\\n]+)/i);
+  const expected = extractLine(/(?:^|\n)\s*Expected:\s*([^\n]+)/i);
+  const received = extractLine(/(?:^|\n)\s*Received:\s*([^\n]+)/i);
   const timeout =
-    extractLine(/(?:^|\\n)\\s*Timeout:\\s*([^\\n]+)/i) ||
-    extractLine(/(?:timed out|timeout(?:\\s+of)?)\\s+(\\d+\\s*ms)/i);
+    extractLine(/(?:^|\n)\s*Timeout:\s*([^\n]+)/i) ||
+    extractLine(/(?:timed out|timeout(?:\s+of)?)\s+(\d+\s*ms)/i);
 
   const rawLocation = decoded.match(
-    /(?:[A-Za-z]:)?[\\w./\\\\-]*\\b(?:tests[\\/\\\\].*?\\.spec\\.ts|[\\w.-]+\\.spec\\.ts):\\d+(?::\\d+)?/
+    /(?:[A-Za-z]:)?[\w./\\-]*\b(?:tests[\/\\].*?\.spec\.ts|[\w.-]+\.spec\.ts):\d+(?::\d+)?/
   )?.[0];
   const location = rawLocation
-    ?.replace(/\\\\/g, "/")
-    .replace(/^.*?\\bQA-CRUD-Lab\\//, "")
-    .replace(/^.*?\\b(tests\\/)/, "$1");
+    ?.replace(/\\/g, "/")
+    .replace(/^.*?\bQA-CRUD-Lab\//, "")
+    .replace(/^.*?\b(tests\/)/, "$1");
 
   return [
-    `Error: ${assertion.slice(0, 350)}`,
-    expected ? `Expected: ${expected}` : "",
-    received ? `Received: ${received}` : "",
-    timeout ? `Timeout: ${timeout}` : "",
-    location ? `Location: ${location}` : "",
+    \`Error: \${assertion.slice(0, 350)}\`,
+    expected ? \`Expected: \${expected}\` : "",
+    received ? \`Received: \${received}\` : "",
+    timeout ? \`Timeout: \${timeout}\` : "",
+    location ? \`Location: \${location}\` : "",
   ]
     .filter(Boolean)
     .join("\n");
