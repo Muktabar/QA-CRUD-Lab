@@ -10,7 +10,7 @@ const MAX_WORKFLOW_RECORDS = 1000;
 resolver.define('getExecutionHistory', async (req) => {
   const issueKey = req.context?.extension?.issue?.key;
 
-  if (!issueKey || !/^QACR-\\d+$/.test(issueKey)) {
+  if (!issueKey || !/^QACR-\d+$/.test(issueKey)) {
     throw new Error('Invalid or missing Jira issue context.');
   }
 
@@ -20,7 +20,7 @@ resolver.define('getExecutionHistory', async (req) => {
     .query()
     .where(
       'key',
-      WhereConditions.beginsWith(`test-history#${issueKey}#`)
+      WhereConditions.beginsWith(\`test-history#\${issueKey}#\`)
     )
     .limit(PAGE_SIZE);
 
@@ -41,13 +41,12 @@ async function getAllWorkflowRecords(projectKey) {
   const records = [];
   let cursor = null;
 
-  // Workflow records are the source of environment and workflow-type context.
-  // Read every stored page so readiness is not calculated from an arbitrary
-  // first-page sample when the project accumulates more executions.
+  // Workflow records carry the environment and workflow-type context required
+  // to distinguish TEST evidence from Production Smoke or local executions.
   do {
     let query = kvs
       .query()
-      .where('key', WhereConditions.beginsWith(`workflow-execution#${projectKey}#`))
+      .where('key', WhereConditions.beginsWith(\`workflow-execution#\${projectKey}#\`))
       .limit(WORKFLOW_PAGE_SIZE);
 
     if (cursor) {
@@ -80,8 +79,6 @@ resolver.define('getLiveReadinessExecutions', async (req) => {
     throw new Error('Invalid or missing Jira project context.');
   }
 
-  // This resolver deliberately returns only TEST evidence. Production Smoke
-  // and local/infrastructure runs must not silently affect TEST readiness.
   const records = await getAllWorkflowRecords(projectKey);
   const eligibleRecords = records.filter((record) =>
     record.environment === 'TEST' &&
