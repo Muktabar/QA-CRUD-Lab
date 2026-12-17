@@ -37,7 +37,8 @@ switch (target) {
       grep = /@test-smoke/;
       grepInvert = [/@production-smoke/, /@infrastructure/];
     } else if (testSuite === "regression") {
-      grepInvert = [/@production-smoke/, /@test-smoke/, /@infrastructure/];
+      // Regression includes TEST Smoke; exclude only Production and local infrastructure tests.
+      grepInvert = [/@production-smoke/, /@infrastructure/];
     } else {
       throw new Error(
         "Safety stop: when TARGET_ENV=test, TEST_SUITE must be explicitly set to single, test-smoke, or regression.",

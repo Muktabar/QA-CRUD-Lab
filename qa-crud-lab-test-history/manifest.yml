@@ -1,0 +1,71 @@
+modules:
+  jira:issueActivity:
+    - key: jira-test-history
+      resource: test-history-resource/entry
+      resolver:
+        function: resolver
+      render: native
+      title: Test History
+
+  jira:projectPage:
+    - key: workflow-exec-report
+      resource: workflow-report
+      resolver:
+        function: resolver
+      render: native
+      title: Workflow Execution Report
+
+  webtrigger:
+    - key: test-history-ingest
+      function: history-ingest-function
+      urlFormat: v2
+      response:
+        type: static
+        outputs:
+          - key: accepted
+            statusCode: 200
+            contentType: application/json
+            body: '{"success":true,"message":"Execution recorded"}'
+          - key: unauthorized
+            statusCode: 401
+            contentType: application/json
+            body: '{"success":false,"message":"Unauthorized"}'
+          - key: invalid
+            statusCode: 400
+            contentType: application/json
+            body: '{"success":false,"message":"Invalid request"}'
+          - key: method-not-allowed
+            statusCode: 405
+            contentType: application/json
+            body: '{"success":false,"message":"Method not allowed"}'
+          - key: server-error
+            statusCode: 500
+            contentType: application/json
+            body: '{"success":false,"message":"Internal server error"}'
+
+  function:
+    - key: my-function
+      handler: index.run
+    - key: resolver
+      handler: jira-test-history.handler
+    - key: history-ingest-function
+      handler: jira-test-history.ingest
+
+resources:
+  - key: test-history-resource
+    path: src/frontend/test-history-resource
+    entry:
+      entry: jira-test-history.jsx
+  - key: workflow-report
+    path: src/frontend/workflow-report-resource/index.jsx
+
+app:
+  runtime:
+    name: nodejs26.x
+    memoryMB: 256
+    architecture: arm64
+  id: ari:cloud:ecosystem::app/3e27db95-f434-455f-aa3b-7e78705f9177
+
+permissions:
+  scopes:
+    - storage:app
