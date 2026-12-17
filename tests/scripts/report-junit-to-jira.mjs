@@ -18,6 +18,7 @@ for (const key of required) {
 }
 
 const runUrl = `https://github.com/${process.env.GITHUB_REPOSITORY}/actions/runs/${process.env.GITHUB_RUN_ID}`;
+const reportUrl = process.env.PLAYWRIGHT_REPORT_URL ?? "";
 const executionId = `${process.env.GITHUB_RUN_ID}-${process.env.GITHUB_RUN_ATTEMPT ?? 1}`;
 const junitPath = process.env.JUNIT_FILE ?? "test-results/junit.xml";
 const baseUrl = process.env.JIRA_BASE_URL.replace(/\/$/, "");
@@ -478,6 +479,7 @@ async function submitWorkflowExecution(counts, testCases) {
     branch: process.env.GITHUB_REF_NAME ?? "unknown",
     commitSha: process.env.GITHUB_SHA,
     runUrl,
+    ...(reportUrl ? { reportUrl } : {}),
     workflowStatus: (process.env.WORKFLOW_STATUS ?? "failure").toUpperCase(),
     startedAt: process.env.WORKFLOW_STARTED_AT ?? new Date().toISOString(),
     finishedAt: new Date().toISOString(),

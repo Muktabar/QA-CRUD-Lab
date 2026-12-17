@@ -129,6 +129,7 @@ The project now records and displays workflow-level execution history in Jira, i
 - Each execution displays the GitHub Actions run number (for example, Manual TEST Smoke #10), attempt, result, test counts, branch, commit and GitHub run link.
 - Production Smoke workflow-level reporting is deliberately deferred.
 - No Jira issue is created per run. QACR-130 and QACR-131 remain suite launcher Tasks.
+- Workflow parent records carry an optional `reportUrl` populated from the GitHub Actions artifact URL (`actions/upload-artifact@v4`); this is an artifact-download link, not permanent HTML hosting.
 
 #### Validation completed
 - Forge lint/deploy and development installation upgrade completed successfully after fixing resolver wiring and workflow-record ingestion.
@@ -139,14 +140,14 @@ The project now records and displays workflow-level execution history in Jira, i
 - All dropdowns were changed to start collapsed.
 - Single Test reporting has also been exercised end to end; Smoke, Regression and Single Test are represented in the Workflow Execution Report.
 - Production Smoke reporting remains deferred.
-- Playwright HTML report artifact linking has been identified as a useful enhancement but is not implemented yet.
+- Playwright artifact URL propagation and display are implemented on the current feature branch; end-to-end verification after Forge deployment is still pending.
 
 #### Current feature branch
-Branch: feature/workflow-execution-report-navigation  
-Base: main  
-Latest known feature HEAD at this update: e75b423940abeaebcdb38cab7c87921127f1fcbd
+Branch: `feature/forge-live-readiness-mvp`  
+Base: `main`  
+The branch includes the Forge Live Readiness project page, resolver support, and the current Playwright artifact-link enhancement. It is not yet merged into `main`.
 
-This branch has no open pull request at the time of this update. Do not merge based on the existence of the Jira page alone; create/review a PR after the remaining validations and checks.
+Pull the branch, run `forge.cmd lint` from the Forge app directory, fix validation errors, then deploy to the development environment. Do not claim the latest changes are deployed or verified until that sequence and a fresh workflow run have succeeded.
 
 The project page resource is:
 qa-crud-lab-test-history/src/frontend/workflow-report-resource/index.jsx
@@ -155,9 +156,9 @@ The Jira project-page module is registered in:
 qa-crud-lab-test-history/manifest.yml
 
 #### Next implementation direction
-1. Treat the Workflow Execution Report as the foundation for release-readiness reporting.
-2. Prioritize the Forge Live Readiness Report MVP described in Phase B below.
-3. Add a Playwright HTML report artifact link to each workflow execution as a supporting enhancement; link to the run's named artifact initially and do not imply finite-retention artifacts are permanent hosting.
+1. Workflow Execution Report remains the foundation for release-readiness reporting.
+2. Live Readiness MVP is implemented on `feature/forge-live-readiness-mvp`; complete lint, development deployment and functional verification before merge.
+3. Playwright artifact URL is passed into workflow history and exposed separately from the GitHub Actions run link in Live Readiness. The artifact is downloadable and has finite retention; it is not permanent HTML hosting.
 4. Review edge cases for failed, skipped, errored and rerun attempts as part of ongoing hardening.
 
 
@@ -221,13 +222,29 @@ A workflow may contain a failed test while Jira/Forge reporting succeeds. Those 
 ## 5. Roadmap and immediate next steps
 
 ### Phase A — Workflow execution reporting (foundation)
-- Smoke, Regression and Single Test workflow reporting are implemented and have been exercised.
+- TEST Smoke, TEST Regression and Single Test workflow reporting are implemented; the project page groups these workflow types.
 - Keep Production Smoke workflow-level reporting deferred unless a concrete need emerges.
-- Add the Playwright HTML report artifact link as a supporting enhancement, not a blocker for Live Readiness.
+- Playwright artifact URL is propagated as `reportUrl` through the reporter and Forge workflow record, then shown separately from the GitHub Actions run link in Live Readiness. This change is committed on the current feature branch; deployment and end-to-end verification remain pending.
+- GitHub Actions artifact links lead to finite-retention downloadable artifacts (currently 14 days in the listed manual workflows), not permanent hosted HTML reports.
 - Continue checking failed, skipped, errored and rerun-attempt behavior without redesigning the existing history model.
 
-### Phase B — Forge Live Readiness Report MVP (next priority)
+### Phase B — Forge Live Readiness Report MVP (implementation in progress)
 Build a project-level Forge report that answers: **Are we ready to release this version, and what evidence supports that decision?**
+
+#### Implemented on the current feature branch
+- Added a `Live Readiness` Jira project page in the existing Forge app; existing Test History and Workflow Execution Report pages are retained.
+- Added a resolver to retrieve workflow execution records from Forge KVS.
+- The page queries QACR Test Cases from Jira and derives the latest eligible TEST evidence from TEST Smoke, TEST Regression and Single Test workflow records. Production Smoke and local infrastructure evidence are excluded.
+- Uses a conservative 7-day freshness threshold. Every in-scope Test Case must have fresh passing evidence for the page to report READY; missing, failed, errored or stale evidence yields NOT READY.
+- Excludes duplicate/superseded and opt-in/infrastructure Test Cases from the current MVP denominator.
+- Displays linked unresolved Bugs separately. They do not automatically block readiness because release impact and Test Criticality fields are not configured.
+- Displays Jira Test Case links, GitHub Actions run links and (on the current branch) Playwright artifact download links.
+- This is a TEST evidence dashboard, not yet a release/version selector or formal sign-off record.
+
+#### Remaining MVP validation
+- Run Forge lint and deploy the current branch to the development environment.
+- Trigger a fresh TEST Regression or TEST Smoke workflow and confirm artifact URL ingestion and display.
+- Verify representative latest-result, stale, missing-evidence and rerun-attempt cases; fix any issues found before merging.
 
 The report must calculate current readiness from the latest eligible execution per in-scope Test Case while preserving the full execution history already stored in Forge.
 
@@ -248,19 +265,14 @@ MVP rules and boundaries:
 - Out-of-scope is not Passed; Blocked is not automatically a product defect.
 - Keep the first implementation focused on the readiness decision and evidence traceability. Defer advanced analytics, export and immutable sign-off snapshots.
 
-Implementation sequence:
-1. Confirm the minimum Jira fields/data needed for release scope, criticality and Bug relationships.
-2. Define eligibility rules for environment, workflow type, result and evidence age.
-3. Extend the existing Forge app and KVS/resolvers only where required; preserve existing Test History and Workflow Execution Report behavior.
-4. Build the Live Readiness project page and traceable links to source executions.
-5. Validate representative cases: critical failure despite high pass rate, stale pass, blocked test, out-of-scope test, and a later pass superseding an earlier failure.
+Implementation sequence / deferred work:
+1. Release/version selection and explicit release scope remain future work; the current page assesses the current canonical QACR Test Case set.
+2. Add Test Criticality and Release Scope only after Jira admin access and defensible classification rules are available. Jira Priority is not a substitute for Test Criticality.
+3. Add a defined Blocked state, approved exceptions and Bug impact/severity rules; the current MVP does not infer these from issue priority or Bug links.
+4. Validate the existing latest-evidence logic, freshness, missing evidence and rerun-attempt ordering using fresh workflow data.
+5. Preserve existing Test History and Workflow Execution Report behavior while extending the current Forge app.
 
 ### Phase C — Defect lifecycle support
-1. Use Jira's existing Bug issue type rather than creating a duplicate Defect type unless the project configuration requires otherwise.
-2. Link Bugs to affected Test Cases and, where possible, the specific workflow execution/test execution evidence.
-3. Demonstrate realistic scenarios: genuine product defect, external dependency block, accepted low-risk defect/exception, and a test excluded from a particular release.
-4. Do not create a Bug automatically for every failed assertion. A failure is evidence; triage must distinguish product defects from test-script, data and environment failures.
-5. Keep severity (impact) separate from priority (urgency).
 1. Use Jira's existing Bug issue type rather than creating a duplicate Defect type unless the project configuration requires otherwise.
 2. Link Bugs to affected Test Cases and, where possible, the specific workflow execution/test execution evidence.
 3. Demonstrate realistic scenarios: genuine product defect, external dependency block, accepted low-risk defect/exception, and a test excluded from a particular release.
@@ -358,14 +370,15 @@ Do not start these before the Forge Live Readiness MVP is delivered unless prior
 | qa-crud-lab-test-history/src/resolvers/history-ingest.js | Authenticated Forge ingestion |
 | qa-crud-lab-test-history/src/resolvers/jira-test-history.js | Test Case history resolver |
 | qa-crud-lab-test-history/src/frontend/test-history-resource/ | Existing Test History UI |
-| qa-crud-lab-test-history/src/frontend/workflow-report-resource/ | New project report scaffold |
+| qa-crud-lab-test-history/src/frontend/workflow-report-resource/ | Workflow Execution Report UI |
+| qa-crud-lab-test-history/src/frontend/live-readiness-resource/ | Live Readiness project page |
 
 ## 9. New-chat handoff checklist
 
 1. Read README.md for architecture and operating instructions.
 2. Read this roadmap for history, decisions and current work.
 3. Check GitHub's actual branch HEAD; code is source of truth if docs are stale.
-4. Current priority: deliver the Forge Live Readiness Report MVP using the existing Jira/Forge execution history.
+4. Current priority: validate and deploy the Forge Live Readiness MVP on `feature/forge-live-readiness-mvp`; first verify the Playwright artifact link end to end.
 5. Preserve existing Test History and Workflow Execution Report functionality while extending the Forge app.
 6. Treat change-aware CI/CD and deployment-triggered TEST Smoke as deferred improvements, not MVP blockers.
 7. Do not delete branches without comparing unique commits and open PRs.

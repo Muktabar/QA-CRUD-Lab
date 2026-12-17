@@ -164,6 +164,15 @@ function validateWorkflowRecord(record) {
     if (url.protocol !== 'https:' || url.hostname !== 'github.com' ||
         url.pathname !== `/${record.repository}/actions/runs/${record.runId}`) return false;
   } catch { return false; }
+  if (record.reportUrl !== undefined) {
+    if (typeof record.reportUrl !== 'string' || record.reportUrl.length > 500) return false;
+    try {
+      const reportUrl = new URL(record.reportUrl);
+      if (reportUrl.protocol !== 'https:' || reportUrl.hostname !== 'github.com' ||
+          !reportUrl.pathname.startsWith(`/${record.repository}/actions/runs/${record.runId}/artifacts/`) ||
+          !/\d+$/.test(reportUrl.pathname)) return false;
+    } catch { return false; }
+  }
   for (const field of ['startedAt', 'finishedAt']) {
     if (typeof record[field] !== 'string' || !Number.isFinite(Date.parse(record[field]))) return false;
   }
