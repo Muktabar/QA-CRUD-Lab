@@ -109,13 +109,6 @@ export default async function handler(
       }
     }
 
-    console.log("PROXY DEBUG", {
-      method: req.method,
-      apiPath,
-      destination: destination.href,
-      environment: appEnvironment,
-    });
-
     const headers = new Headers();
 
     for (const key of ["content-type", "accept"]) {
