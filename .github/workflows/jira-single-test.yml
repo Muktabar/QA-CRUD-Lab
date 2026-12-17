@@ -6,28 +6,25 @@ on:
       test_id:
         description: Stable Automation Reference from the Jira Test Case
         required: true
-        type: choice
-        options:
-          - BE-POS-006
+        type: string
       jira_issue_key:
         description: Jira Test Case issue key
         required: true
         type: string
-        default: QACR-36
 
 permissions:
   contents: read
 
 concurrency:
-  group: qa-crud-lab-production-smoke
+  group: ${{ contains(fromJSON('["BE-POS-006","BE-POS-007"]'), inputs.test_id) && 'qa-crud-lab-production-smoke' || 'qa-crud-lab-test-environment' }}
   cancel-in-progress: false
 
 jobs:
   single-test:
     name: Run ${{ inputs.test_id }} from Jira
     runs-on: ubuntu-latest
-    timeout-minutes: 15
-    environment: production
+    timeout-minutes: 20
+    environment: ${{ contains(fromJSON('["BE-POS-006","BE-POS-007"]'), inputs.test_id) && 'production' || 'test' }}
     defaults:
       run:
         working-directory: tests
@@ -47,8 +44,12 @@ jobs:
             echo "::error::The Test ID and Jira issue key do not match the repository allowlist."
             exit 1
           fi
-          if [[ "$TEST_ID" != "BE-POS-006" ]]; then
-            echo "::error::This first Jira-triggered workflow currently permits BE-POS-006 only."
+          if [[ "$TEST_ID" == "BE-DB-006" ]]; then
+            echo "::error::BE-DB-006 is a local Docker infrastructure test and cannot run in hosted Jira-triggered CI."
+            exit 1
+          fi
+          if [[ ! "$TEST_ID" =~ ^(BE-POS|BE-NEG|BE-DB|FE-UI|E2E)-[0-9]{3}$ ]]; then
+            echo "::error::Invalid Test ID format."
             exit 1
           fi
           echo "Validated $TEST_ID → $JIRA_ISSUE_KEY."
@@ -67,7 +68,27 @@ jobs:
         run: npx playwright install --with-deps chromium
 
       - name: Run the requested Test Case
-        run: npm run test:smoke:integration
+        env:
+          TEST_ID: ${{ inputs.test_id }}
+        run: |
+          if [[ "$TEST_ID" == "BE-POS-006" || "$TEST_ID" == "BE-POS-007" ]]; then
+            export TARGET_ENV=production
+            export BASE_URL=https://qa-crud-lab-api.onrender.com
+            export SINGLE_TEST_ID="$TEST_ID"
+          else
+            export TARGET_ENV=test
+            export TEST_SUITE=single
+            export SINGLE_TEST_ID="$TEST_ID"
+            export BASE_URL="${{ vars.BASE_URL }}"
+            export FRONTEND_URL=https://qa-crud-lab-test.vercel.app/
+            export DB_HOST="${{ secrets.DB_HOST }}"
+            export DB_PORT="${{ secrets.DB_PORT }}"
+            export DB_NAME="${{ secrets.DB_NAME }}"
+            export DB_USER="${{ secrets.DB_USER }}"
+            export DB_PASSWORD="${{ secrets.DB_PASSWORD }}"
+            export DB_SSL="${{ secrets.DB_SSL }}"
+          fi
+          npx playwright test
 
       - name: Report result and execution history to Jira
         if: always()
@@ -75,7 +96,7 @@ jobs:
           JIRA_BASE_URL: ${{ secrets.JIRA_BASE_URL }}
           JIRA_EMAIL: ${{ secrets.JIRA_EMAIL }}
           JIRA_API_TOKEN: ${{ secrets.JIRA_API_TOKEN }}
-          JUNIT_FILE: test-results-production-smoke/junit.xml
+          JUNIT_FILE: ${{ contains(fromJSON('["BE-POS-006","BE-POS-007"]'), inputs.test_id) && 'test-results-production-smoke/junit.xml' || 'test-results/junit.xml' }}
           GITHUB_RUN_ID: ${{ github.run_id }}
           GITHUB_REPOSITORY: ${{ github.repository }}
         run: node scripts/report-junit-to-jira.mjs
@@ -87,6 +108,7 @@ jobs:
           name: jira-single-test-${{ inputs.test_id }}-${{ github.run_id }}
           path: |
             tests/playwright-report/
+            tests/test-results/
             tests/test-results-production-smoke/
           if-no-files-found: ignore
           retention-days: 14
