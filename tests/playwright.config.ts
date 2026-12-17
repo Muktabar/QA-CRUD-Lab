@@ -18,20 +18,29 @@ let grep: RegExp | undefined;
 let grepInvert: RegExp | RegExp[] | undefined;
 let testMatch = "**/*.spec.ts";
 
+const singleTestId = process.env.SINGLE_TEST_ID;
+
 switch (target) {
   case "production":
     testMatch = "api/employees.positive.spec.ts";
-    grep = /@production-smoke/;
+    grep = singleTestId
+      ? new RegExp("\\b" + singleTestId + "\\b")
+      : /@production-smoke/;
     break;
   case "test":
-    if (testSuite === "test-smoke") {
+    if (testSuite === "single") {
+      if (!singleTestId) {
+        throw new Error("Safety stop: SINGLE_TEST_ID is required for a single-test run.");
+      }
+      grep = new RegExp("\\b" + singleTestId + "\\b");
+    } else if (testSuite === "test-smoke") {
       grep = /@test-smoke/;
       grepInvert = [/@production-smoke/, /@infrastructure/];
     } else if (testSuite === "regression") {
       grepInvert = [/@production-smoke/, /@test-smoke/, /@infrastructure/];
     } else {
       throw new Error(
-        "Safety stop: when TARGET_ENV=test, TEST_SUITE must be explicitly set to either test-smoke or regression.",
+        "Safety stop: when TARGET_ENV=test, TEST_SUITE must be explicitly set to single, test-smoke, or regression.",
       );
     }
     break;
