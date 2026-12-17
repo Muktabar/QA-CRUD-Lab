@@ -43,30 +43,41 @@ function attribute(tag, name) {
 
 function conciseFailure(message, detail) {
   const combined = [message, detail].filter(Boolean).join("\n");
-  const lines = combined
-    .split(/\r?\n/)
+  const decoded = decodeXml(combined).replace(/\\r/g, "");
+  const lines = decoded
+    .split("\n")
     .map(line => line.trim())
     .filter(Boolean);
 
-  const assertion =
-    lines.find(line =>
-      /expect\(|assertion|timed out|timeout|\bError:/i.test(line)
-    ) ??
+  // Playwright/JUnit may prefix the same assertion more than once.
+  const assertionLine =
+    lines.find(line => /expect\\(|assertion|timed out|timeout/i.test(line)) ??
+    lines.find(line => /\\bError:/i.test(line)) ??
     lines[0] ??
     "Automated assertion failed.";
+  const assertion = assertionLine.replace(/^(?:Error:\\s*)+/i, "").trim();
 
-  const expected = combined.match(/Expected:\s*([^\n]+)/i)?.[1]?.trim();
-  const received = combined.match(/Received:\s*([^\n]+)/i)?.[1]?.trim();
-  const timeout = combined
-    .match(/(?:Timeout:\s*|timed out\s+)(\d+\s*ms)/i)?.[1]
-    ?.replace(/\s+/g, "");
+  const extractLine = (pattern) => {
+    const match = decoded.match(pattern);
+    return match?.[1]?.trim().replace(/\\s+/g, " ") ?? "";
+  };
 
-  const location = combined.match(
-    /(?:[\w./-]+\.spec\.ts:\d+(?::\d+)?)/
+  const expected = extractLine(/(?:^|\\n)\\s*Expected:\\s*([^\\n]+)/i);
+  const received = extractLine(/(?:^|\\n)\\s*Received:\\s*([^\\n]+)/i);
+  const timeout =
+    extractLine(/(?:^|\\n)\\s*Timeout:\\s*([^\\n]+)/i) ||
+    extractLine(/(?:timed out|timeout(?:\\s+of)?)\\s+(\\d+\\s*ms)/i);
+
+  const rawLocation = decoded.match(
+    /(?:[A-Za-z]:)?[\\w./\\\\-]*\\b(?:tests[\\/\\\\].*?\\.spec\\.ts|[\\w.-]+\\.spec\\.ts):\\d+(?::\\d+)?/
   )?.[0];
+  const location = rawLocation
+    ?.replace(/\\\\/g, "/")
+    .replace(/^.*?\\bQA-CRUD-Lab\\//, "")
+    .replace(/^.*?\\b(tests\\/)/, "$1");
 
   return [
-    `Error: ${assertion.replace(/^Error:\s*/i, "").slice(0, 350)}`,
+    `Error: ${assertion.slice(0, 350)}`,
     expected ? `Expected: ${expected}` : "",
     received ? `Received: ${received}` : "",
     timeout ? `Timeout: ${timeout}` : "",
@@ -75,7 +86,6 @@ function conciseFailure(message, detail) {
     .filter(Boolean)
     .join("\n");
 }
-
 function parseTestCases(xml) {
   return [
     ...xml.matchAll(
