@@ -1,3 +1,4 @@
+
 name: Jira — Run Single Test Case
 
 on:
@@ -24,10 +25,13 @@ jobs:
     name: Run ${{ inputs.test_id }} from Jira
     runs-on: ubuntu-latest
     timeout-minutes: 20
+
     environment: ${{ contains(fromJSON('["BE-POS-006","BE-POS-007"]'), inputs.test_id) && 'production' || 'test' }}
+
     defaults:
       run:
         working-directory: tests
+
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
@@ -39,19 +43,24 @@ jobs:
           JIRA_ISSUE_KEY: ${{ inputs.jira_issue_key }}
         run: |
           set -euo pipefail
+
           expected_issue="$(node --input-type=module -e 'import mapping from "./scripts/jira-test-mapping.json" with { type: "json" }; console.log(mapping[process.env.TEST_ID] ?? "")')"
+
           if [[ -z "$expected_issue" || "$expected_issue" != "$JIRA_ISSUE_KEY" ]]; then
             echo "::error::The Test ID and Jira issue key do not match the repository allowlist."
             exit 1
           fi
+
           if [[ "$TEST_ID" == "BE-DB-006" ]]; then
             echo "::error::BE-DB-006 is a local Docker infrastructure test and cannot run in hosted Jira-triggered CI."
             exit 1
           fi
+
           if [[ ! "$TEST_ID" =~ ^(BE-POS|BE-NEG|BE-DB|FE-UI|E2E)-[0-9]{3}$ ]]; then
             echo "::error::Invalid Test ID format."
             exit 1
           fi
+
           echo "Validated $TEST_ID → $JIRA_ISSUE_KEY."
 
       - name: Set up Node.js 24
@@ -88,17 +97,25 @@ jobs:
             export DB_PASSWORD="${{ secrets.DB_PASSWORD }}"
             export DB_SSL="${{ secrets.DB_SSL }}"
           fi
+
           npx playwright test
 
-      - name: Report result and execution history to Jira
+      - name: Report result to Jira and Forge Test History
         if: always()
         env:
           JIRA_BASE_URL: ${{ secrets.JIRA_BASE_URL }}
           JIRA_EMAIL: ${{ secrets.JIRA_EMAIL }}
           JIRA_API_TOKEN: ${{ secrets.JIRA_API_TOKEN }}
+
+          FORGE_HISTORY_URL: ${{ vars.FORGE_HISTORY_URL }}
+          FORGE_HISTORY_TOKEN: ${{ secrets.FORGE_HISTORY_TOKEN }}
+
           JUNIT_FILE: ${{ contains(fromJSON('["BE-POS-006","BE-POS-007"]'), inputs.test_id) && 'test-results-production-smoke/junit.xml' || 'test-results/junit.xml' }}
+
           GITHUB_RUN_ID: ${{ github.run_id }}
+          GITHUB_RUN_ATTEMPT: ${{ github.run_attempt }}
           GITHUB_REPOSITORY: ${{ github.repository }}
+
         run: node scripts/report-junit-to-jira.mjs
 
       - name: Upload Playwright report and failure evidence
