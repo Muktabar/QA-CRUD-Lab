@@ -1,7 +1,15 @@
+
 import { readFile } from "node:fs/promises";
 import mapping from "./jira-test-mapping.json" with { type: "json" };
 
-const required = ["JIRA_BASE_URL", "JIRA_EMAIL", "JIRA_API_TOKEN", "GITHUB_RUN_ID", "GITHUB_REPOSITORY"];
+const required = [
+  "JIRA_BASE_URL",
+  "JIRA_EMAIL",
+  "JIRA_API_TOKEN",
+  "GITHUB_RUN_ID",
+  "GITHUB_REPOSITORY",
+];
+
 for (const key of required) {
   if (!process.env[key]) {
     console.error(`Missing required environment variable: ${key}`);
@@ -12,7 +20,9 @@ for (const key of required) {
 const runUrl = `https://github.com/${process.env.GITHUB_REPOSITORY}/actions/runs/${process.env.GITHUB_RUN_ID}`;
 const junitPath = process.env.JUNIT_FILE ?? "test-results/junit.xml";
 const baseUrl = process.env.JIRA_BASE_URL.replace(/\/$/, "");
-const auth = Buffer.from(`${process.env.JIRA_EMAIL}:${process.env.JIRA_API_TOKEN}`).toString("base64");
+const auth = Buffer.from(
+  `${process.env.JIRA_EMAIL}:${process.env.JIRA_API_TOKEN}`
+).toString("base64");
 
 function decodeXml(value = "") {
   return value
@@ -24,18 +34,36 @@ function decodeXml(value = "") {
 }
 
 function attribute(tag, name) {
-  const match = tag.match(new RegExp(name + String.raw`=["']([^"']*)["']`));
+  const match = tag.match(
+    new RegExp(name + String.raw`=["']([^"']*)["']`)
+  );
+
   return match ? decodeXml(match[1]) : "";
 }
 
 function conciseFailure(message, detail) {
   const combined = [message, detail].filter(Boolean).join("\n");
-  const lines = combined.split(/\r?\n/).map(line => line.trim()).filter(Boolean);
-  const assertion = lines.find(line => /expect\(|assertion|timed out|timeout|\bError:/i.test(line)) ?? lines[0] ?? "Automated assertion failed.";
+  const lines = combined
+    .split(/\r?\n/)
+    .map(line => line.trim())
+    .filter(Boolean);
+
+  const assertion =
+    lines.find(line =>
+      /expect\(|assertion|timed out|timeout|\bError:/i.test(line)
+    ) ??
+    lines[0] ??
+    "Automated assertion failed.";
+
   const expected = combined.match(/Expected:\s*([^\n]+)/i)?.[1]?.trim();
   const received = combined.match(/Received:\s*([^\n]+)/i)?.[1]?.trim();
-  const timeout = combined.match(/(?:Timeout:\s*|timed out\s+)(\d+\s*ms)/i)?.[1]?.replace(/\s+/g, "");
-  const location = combined.match(/(?:[\w./-]+\.spec\.ts:\d+(?::\d+)?)/)?.[0];
+  const timeout = combined
+    .match(/(?:Timeout:\s*|timed out\s+)(\d+\s*ms)/i)?.[1]
+    ?.replace(/\s+/g, "");
+
+  const location = combined.match(
+    /(?:[\w./-]+\.spec\.ts:\d+(?::\d+)?)/
+  )?.[0];
 
   return [
     `Error: ${assertion.replace(/^Error:\s*/i, "").slice(0, 350)}`,
@@ -43,59 +71,139 @@ function conciseFailure(message, detail) {
     received ? `Received: ${received}` : "",
     timeout ? `Timeout: ${timeout}` : "",
     location ? `Location: ${location}` : "",
-  ].filter(Boolean).join("\n");
+  ]
+    .filter(Boolean)
+    .join("\n");
 }
 
 function parseTestCases(xml) {
-  return [...xml.matchAll(/<testcase\b[^>]*>[\s\S]*?<\/testcase>|<testcase\b[^>]*\/>/g)]
+  return [
+    ...xml.matchAll(
+      /<testcase\b[^>]*>[\s\S]*?<\/testcase>|<testcase\b[^>]*\/>/g
+    ),
+  ]
     .map(([block]) => {
       const openingTag = block.match(/^<testcase\b[^>]*>/)?.[0] ?? block;
+
       const name = attribute(openingTag, "name");
       const className = attribute(openingTag, "classname");
-      const id = `${name} ${className}`.match(/\b(?:BE-POS|BE-NEG|BE-DB|FE-UI|E2E)-\d{3}\b/)?.[0];
+
+      const durationMs = Math.round(
+        Math.max(0, Number(attribute(openingTag, "time")) || 0) * 1000
+      );
+
+      const id = `${name} ${className}`.match(
+        /\b(?:BE-POS|BE-NEG|BE-DB|FE-UI|E2E)-\d{3}\b/
+      )?.[0];
+
       if (!id) return null;
 
-      const browser = `${name} ${className}`.match(/\b(chromium|firefox|webkit)\b/i)?.[0]?.toLowerCase() ?? "";
-      const failure = block.match(/<(failure|error)\b([^>]*?)(?:\/>|>([\s\S]*?)<\/\1>)/);
+      const browser = `${name} ${className}`
+        .match(/\b(chromium|firefox|webkit)\b/i)?.[0]
+        ?.toLowerCase() ?? "";
+
+      const failure = block.match(
+        /<(failure|error)\b([^>]*?)(?:\/>|>([\s\S]*?)<\/\1>)/
+      );
+
       if (failure) {
-        const message = attribute(`<failure ${failure[2]}>`, "message");
-        const detail = decodeXml((failure[3] ?? "").replace(/<[^>]*>/g, "\n"));
+        const message = attribute(
+          `<failure ${failure[2]}>`,
+          "message"
+        );
+
+        const detail = decodeXml(
+          (failure[3] ?? "").replace(/<[^>]*>/g, "\n")
+        );
+
         return {
           id,
           browser,
           result: failure[1] === "error" ? "ERROR" : "FAILED",
           errorMessage: conciseFailure(message, detail),
+          durationMs,
         };
       }
+
       if (/<skipped\b/.test(block)) {
-        return { id, browser, result: "SKIPPED", errorMessage: "" };
+        return {
+          id,
+          browser,
+          result: "SKIPPED",
+          errorMessage: "",
+          durationMs,
+        };
       }
-      return { id, browser, result: "PASSED", errorMessage: "" };
+
+      return {
+        id,
+        browser,
+        result: "PASSED",
+        errorMessage: "",
+        durationMs,
+      };
     })
     .filter(Boolean);
 }
 
 function aggregateByTestId(parsed) {
   const grouped = new Map();
-  const severity = { PASSED: 0, SKIPPED: 1, FAILED: 2, ERROR: 3 };
+  const severity = {
+    PASSED: 0,
+    SKIPPED: 1,
+    FAILED: 2,
+    ERROR: 3,
+  };
+
   for (const item of parsed) {
-    if (!grouped.has(item.id)) grouped.set(item.id, []);
+    if (!grouped.has(item.id)) {
+      grouped.set(item.id, []);
+    }
+
     grouped.get(item.id).push(item);
   }
 
   return [...grouped.entries()].map(([id, entries]) => {
-    const worst = entries.reduce((a, b) => severity[b.result] > severity[a.result] ? b : a);
-    const failed = entries.filter(entry => entry.result === "FAILED" || entry.result === "ERROR");
-    const browsers = [...new Set(failed.map(entry => entry.browser).filter(Boolean))];
-    const summaries = [...new Set(failed.map(entry => entry.errorMessage).filter(Boolean))];
+    const worst = entries.reduce((a, b) =>
+      severity[b.result] > severity[a.result] ? b : a
+    );
+
+    const failed = entries.filter(
+      entry => entry.result === "FAILED" || entry.result === "ERROR"
+    );
+
+    const browsers = [
+      ...new Set(failed.map(entry => entry.browser).filter(Boolean)),
+    ];
+
+    const summaries = [
+      ...new Set(failed.map(entry => entry.errorMessage).filter(Boolean)),
+    ];
+
     const errorMessage = failed.length
       ? [
           summaries[0] ?? "Automated test failed.",
-          browsers.length ? `Failed browsers: ${browsers.join(", ")}` : "",
-          summaries.length > 1 ? `Additional failure: ${summaries.slice(1).join(" | ")}` : "",
-        ].filter(Boolean).join("\n").slice(0, 1800)
+          browsers.length
+            ? `Failed browsers: ${browsers.join(", ")}`
+            : "",
+          summaries.length > 1
+            ? `Additional failure: ${summaries.slice(1).join(" | ")}`
+            : "",
+        ]
+          .filter(Boolean)
+          .join("\n")
+          .slice(0, 1800)
       : "";
-    return { id, result: worst.result, errorMessage };
+
+    return {
+      ...worst,
+      id,
+      errorMessage,
+      durationMs: entries.reduce(
+        (total, entry) => total + entry.durationMs,
+        0
+      ),
+    };
   });
 }
 
@@ -109,38 +217,110 @@ async function jiraRequest(path, options = {}, attempt = 0) {
       ...options.headers,
     },
   });
+
   const body = await response.text();
 
   if ((response.status === 429 || response.status >= 500) && attempt < 4) {
     const retryAfter = Number(response.headers.get("retry-after") ?? 1);
-    await new Promise(resolve => setTimeout(resolve, Math.max(retryAfter, 1) * 1000 * (attempt + 1)));
+
+    await new Promise(resolve =>
+      setTimeout(
+        resolve,
+        Math.max(retryAfter, 1) * 1000 * (attempt + 1)
+      )
+    );
+
     return jiraRequest(path, options, attempt + 1);
   }
+
   if (!response.ok) {
-    throw new Error(`Jira API ${response.status}: ${body.slice(0, 2000)}`);
+    throw new Error(
+      `Jira API ${response.status}: ${body.slice(0, 2000)}`
+    );
   }
+
   return body ? JSON.parse(body) : null;
+}
+
+async function submitForgeHistory(testCase, issueKey, executedAt) {
+  const historyUrl = process.env.FORGE_HISTORY_URL;
+  const historyToken = process.env.FORGE_HISTORY_TOKEN;
+
+  if (!historyUrl || !historyToken) {
+    throw new Error(
+      "Missing FORGE_HISTORY_URL or FORGE_HISTORY_TOKEN."
+    );
+  }
+
+  const response = await fetch(historyUrl, {
+    method: "POST",
+    headers: {
+      Authorization: `Bearer ${historyToken}`,
+      "Content-Type": "application/json",
+      Accept: "application/json",
+    },
+    body: JSON.stringify({
+      issueKey,
+      testId: testCase.id,
+      result: testCase.result,
+      executedAt,
+      durationMs: testCase.durationMs ?? 0,
+      runId: process.env.GITHUB_RUN_ID,
+      runAttempt: Number(process.env.GITHUB_RUN_ATTEMPT ?? 1),
+      repository: process.env.GITHUB_REPOSITORY,
+      runUrl,
+      errorMessage: testCase.errorMessage ?? "",
+    }),
+  });
+
+  const responseBody = await response.text();
+
+  if (!response.ok) {
+    throw new Error(
+      `Forge history API ${response.status}: ${responseBody.slice(0, 1000)}`
+    );
+  }
+
+  console.log(
+    `Forge history recorded: ${testCase.id} -> ${issueKey}`
+  );
 }
 
 async function reportOne(testCase) {
   const issueKey = mapping[testCase.id];
-  if (!issueKey) throw new Error(`No Jira issue mapping exists for ${testCase.id}`);
+
+  if (!issueKey) {
+    throw new Error(
+      `No Jira issue mapping exists for ${testCase.id}`
+    );
+  }
 
   const executedAt = new Date().toISOString();
+
+  // 1. Update Jira's latest automation result fields.
   await jiraRequest(`/rest/api/3/issue/${issueKey}`, {
     method: "PUT",
     body: JSON.stringify({
       fields: {
-        customfield_10091: { value: testCase.result },
+        customfield_10091: {
+          value: testCase.result,
+        },
         customfield_10092: executedAt,
         customfield_10093: testCase.errorMessage
           ? {
               type: "doc",
               version: 1,
-              content: [{
-                type: "paragraph",
-                content: [{ type: "text", text: testCase.errorMessage }],
-              }],
+              content: [
+                {
+                  type: "paragraph",
+                  content: [
+                    {
+                      type: "text",
+                      text: testCase.errorMessage,
+                    },
+                  ],
+                },
+              ],
             }
           : null,
         customfield_10094: runUrl,
@@ -148,12 +328,15 @@ async function reportOne(testCase) {
     }),
   });
 
+  // 2. Preserve the existing Jira execution comment.
   const commentText = [
     `Automated execution: ${testCase.result}`,
     `Test ID: ${testCase.id}`,
     `Executed at: ${executedAt}`,
     `GitHub Actions run: ${runUrl}`,
-    testCase.errorMessage ? `Error: ${testCase.errorMessage}` : "Error: None",
+    testCase.errorMessage
+      ? `Error: ${testCase.errorMessage}`
+      : "Error: None",
   ].join("\n");
 
   await jiraRequest(`/rest/api/3/issue/${issueKey}/comment`, {
@@ -162,73 +345,154 @@ async function reportOne(testCase) {
       body: {
         type: "doc",
         version: 1,
-        content: [{ type: "paragraph", content: [{ type: "text", text: commentText }] }],
+        content: [
+          {
+            type: "paragraph",
+            content: [
+              {
+                type: "text",
+                text: commentText,
+              },
+            ],
+          },
+        ],
       },
     }),
   });
 
-  return { id: testCase.id, issueKey, result: testCase.result };
+  // 3. Independently submit the execution to Forge.
+  // A Forge failure does not undo successful Jira reporting.
+  let historyError = "";
+
+  try {
+    await submitForgeHistory(testCase, issueKey, executedAt);
+  } catch (error) {
+    historyError = String(error?.message ?? error);
+
+    console.error(
+      `Forge history failed for ${testCase.id}: ${historyError}`
+    );
+  }
+
+  return {
+    id: testCase.id,
+    issueKey,
+    result: testCase.result,
+    historyError,
+  };
 }
 
+// Read the JUnit report.
 let xml;
+
 try {
   xml = await readFile(junitPath, "utf8");
 } catch (error) {
-  console.error(`Could not read JUnit report ${junitPath}: ${String(error)}`);
+  console.error(
+    `Could not read JUnit report ${junitPath}: ${String(error)}`
+  );
+
   process.exit(1);
 }
 
+// Parse and aggregate browser executions by stable Test ID.
 const parsed = parseTestCases(xml);
-const byId = new Map();
-for (const testCase of parsed) {
-  const previous = byId.get(testCase.id);
-  const severity = { PASSED: 0, SKIPPED: 1, FAILED: 2, ERROR: 3 };
-  if (!previous || severity[testCase.result] > severity[previous.result]) {
-    byId.set(testCase.id, testCase);
-  }
-}
+const testCases = aggregateByTestId(parsed);
 
-const testCases = [...byId.values()];
 if (testCases.length === 0) {
-  console.error("No Jira-mapped automated test IDs were found in the JUnit report.");
+  console.error(
+    "No Jira-mapped automated test IDs were found in the JUnit report."
+  );
+
   process.exit(1);
 }
 
-const unmapped = testCases.filter(testCase => !mapping[testCase.id]).map(testCase => testCase.id);
+const unmapped = testCases
+  .filter(testCase => !mapping[testCase.id])
+  .map(testCase => testCase.id);
+
 if (unmapped.length) {
   console.error(`Unmapped test IDs: ${unmapped.join(", ")}`);
 }
 
+// Report all mapped tests, even when individual reporting fails.
 const results = [];
 const failures = [];
+const historyFailures = [];
+
 let nextIndex = 0;
 const workerCount = Math.min(4, testCases.length);
 
 async function worker() {
   while (nextIndex < testCases.length) {
     const testCase = testCases[nextIndex++];
+
     try {
       const reported = await reportOne(testCase);
+
       results.push(reported);
-      console.log(`Reported ${reported.id} → ${reported.issueKey}: ${reported.result}`);
+
+      if (reported.historyError) {
+        historyFailures.push({
+          id: reported.id,
+          error: reported.historyError,
+        });
+      }
+
+      console.log(
+        `Reported ${reported.id} -> ${reported.issueKey}: ${reported.result}`
+      );
     } catch (error) {
-      failures.push({ id: testCase.id, error: String(error?.message ?? error) });
-      console.error(`Failed to report ${testCase.id}: ${String(error?.message ?? error)}`);
+      failures.push({
+        id: testCase.id,
+        error: String(error?.message ?? error),
+      });
+
+      console.error(
+        `Failed to report ${testCase.id}: ${String(error?.message ?? error)}`
+      );
     }
   }
 }
 
-await Promise.all(Array.from({ length: workerCount }, () => worker()));
+await Promise.all(
+  Array.from({ length: workerCount }, () => worker())
+);
 
-const counts = { PASSED: 0, FAILED: 0, ERROR: 0, SKIPPED: 0 };
-for (const result of results) counts[result.result] += 1;
+// Print final reporting summary.
+const counts = {
+  PASSED: 0,
+  FAILED: 0,
+  ERROR: 0,
+  SKIPPED: 0,
+};
 
-console.log("Jira reporting summary:", JSON.stringify({
-  reported: results.length,
-  counts,
-  reportingFailures: failures.length,
-  unmapped,
-  runUrl,
-}));
+for (const result of results) {
+  counts[result.result] += 1;
+}
 
-if (failures.length || unmapped.length) process.exitCode = 1;
+console.log(
+  "Automation reporting summary:",
+  JSON.stringify(
+    {
+      reported: results.length,
+      counts,
+      jiraReportingFailures: failures.length,
+      forgeHistoryFailures: historyFailures.length,
+      historyFailures,
+      unmapped,
+      runUrl,
+    },
+    null,
+    2
+  )
+);
+
+// A reporting failure should make the workflow visibly fail.
+if (
+  failures.length ||
+  historyFailures.length ||
+  unmapped.length
+) {
+  process.exitCode = 1;
+}
