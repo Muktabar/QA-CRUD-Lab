@@ -62,7 +62,17 @@ jobs:
       - name: Run TEST Smoke Tests
         run: npm run test:test-smoke
         working-directory: tests
-
+      - name: Upload Playwright report
+        id: upload-report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-smoke-report-${{ github.run_id }}
+          path: |
+            tests/playwright-report-test-smoke/
+            tests/test-results-test-smoke/
+          if-no-files-found: ignore
+          retention-days: 14
       - name: Report Playwright results to Jira
         if: always()
         env:
@@ -71,8 +81,10 @@ jobs:
           JIRA_API_TOKEN: ${{ secrets.JIRA_API_TOKEN }}
           FORGE_HISTORY_URL: ${{ vars.FORGE_HISTORY_URL }}
           FORGE_HISTORY_TOKEN: ${{ secrets.FORGE_HISTORY_TOKEN }}
+          PLAYWRIGHT_REPORT_URL: ${{ steps.upload-report.outputs.artifact-url }}
           JUNIT_FILE: test-results-test-smoke/junit.xml
           GITHUB_RUN_ID: ${{ github.run_id }}
+          GITHUB_RUN_NUMBER: ${{ github.run_number }}
           GITHUB_RUN_ATTEMPT: ${{ github.run_attempt }}
           GITHUB_REPOSITORY: ${{ github.repository }}
           WORKFLOW_TYPE: TEST_SMOKE
@@ -85,13 +97,21 @@ jobs:
         run: node scripts/report-junit-to-jira.mjs
         working-directory: tests
 
-      - name: Upload Playwright report
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: test-smoke-report-${{ github.run_id }}
-          path: |
-            tests/playwright-report-test-smoke/
-            tests/test-results-test-smoke/
-          if-no-files-found: ignore
-          retention-days: 14
+me: Validate required configuration
+        run: |
+          test -n "$BASE_URL"
+          test -n "$DB_HOST"
+          test -n "$DB_PORT"
+          test -n "$DB_NAME"
+          test -n "$DB_USER"
+          test -n "$DB_PASSWORD"
+          test -n "$DB_SSL"
+
+      - name: Capture workflow start time
+        id: execution-start
+        run: echo "started_at=$(date -u +'%Y-%m-%dT%H:%M:%SZ')" >> "$GITHUB_OUTPUT"
+
+      - name: Run TEST Smoke Tests
+        run: npm run test:test-smoke
+        working-directory: tests
+
