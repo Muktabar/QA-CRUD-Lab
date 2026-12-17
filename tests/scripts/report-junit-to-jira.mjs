@@ -470,6 +470,7 @@ async function submitWorkflowExecution(counts, testCases) {
     recordType: "workflow",
     runId: process.env.GITHUB_RUN_ID,
     runAttempt: Number(process.env.GITHUB_RUN_ATTEMPT ?? 1),
+    runNumber: Number(process.env.GITHUB_RUN_NUMBER),
     repository: process.env.GITHUB_REPOSITORY,
     workflowName: process.env.GITHUB_WORKFLOW_NAME ?? "GitHub Actions workflow",
     workflowType: process.env.WORKFLOW_TYPE,
