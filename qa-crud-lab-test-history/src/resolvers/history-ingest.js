@@ -175,7 +175,7 @@ function validateWorkflowRecord(record) {
   if (!Array.isArray(record.tests) || record.tests.length > 500) return false;
   return record.tests.every(test =>
     typeof test.testId === 'string' &&
-    typeof test.issueKey === 'string' && /^QACR-\\d+$/.test(test.issueKey) &&
+    typeof test.issueKey === 'string' && /^QACR-\d+$/.test(test.issueKey) &&
     VALID_RESULTS.has(test.result)
   );
 }
@@ -214,6 +214,34 @@ export async function ingest(request) {
     record = JSON.parse(request.body ?? '');
   } catch {
     return { outputKey: 'invalid' };
+  }
+
+  if (record?.recordType === 'workflow') {
+    if (!validateWorkflowRecord(record)) {
+      return { outputKey: 'invalid' };
+    }
+
+    const key = createWorkflowStorageKey(record);
+
+    try {
+      const existing = await kvs.get(key);
+      if (existing !== undefined) {
+        return { outputKey: 'accepted' };
+      }
+
+      await kvs.set(key, {
+        ...record,
+        id: key,
+        receivedAt: new Date().toISOString(),
+      }, {
+        keyPolicy: 'FAIL_IF_EXISTS',
+      });
+
+      return { outputKey: 'accepted' };
+    } catch (error) {
+      console.error('Workflow execution storage operation failed:', error.message);
+      return { outputKey: 'server-error' };
+    }
   }
 
   if (!validateRecord(record)) {
