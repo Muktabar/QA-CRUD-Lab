@@ -226,6 +226,7 @@ function App() {
         executedAt: evidence?.executedAt ?? null,
         workflowName: evidence?.workflowName ?? '',
         runUrl: evidence?.runUrl ?? '',
+        reportUrl: evidence?.reportUrl ?? '',
         bugs: getLinkedBugs(issue, jiraBaseUrl),
         jiraUrl: jiraBaseUrl ? jiraBaseUrl + '/browse/' + issue.key : '',
       };
@@ -367,11 +368,21 @@ function App() {
                   },
                   {
                     key: 'evidence',
-                    content: row.reportUrl
-                      ? <Link href={row.reportUrl}>Download report</Link>
-                      : row.runUrl
-                        ? <Link href={row.runUrl}>GitHub run</Link>
-                        : <Text>—</Text>,
+                    content: (
+                      <Stack space="space.050">
+                        {row.reportUrl && (
+                          <Link href={row.reportUrl} openNewTab>
+                            Download Playwright report
+                          </Link>
+                        )}
+                        {row.runUrl && (
+                          <Link href={row.runUrl} openNewTab>
+                            GitHub Actions run
+                          </Link>
+                        )}
+                        {!row.reportUrl && !row.runUrl && <Text>—</Text>}
+                      </Stack>
+                    ),
                   },
                 ],
               };
