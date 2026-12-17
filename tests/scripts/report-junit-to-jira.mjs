@@ -34,11 +34,14 @@ function conciseFailure(message, detail) {
   const assertion = lines.find(line => /expect\(|assertion|timed out|timeout|\bError:/i.test(line)) ?? lines[0] ?? "Automated assertion failed.";
   const expected = combined.match(/Expected:\s*([^\n]+)/i)?.[1]?.trim();
   const received = combined.match(/Received:\s*([^\n]+)/i)?.[1]?.trim();
+  const timeout = combined.match(/(?:Timeout:\s*|timed out\s+)(\d+\s*ms)/i)?.[1]?.replace(/\s+/g, "");
   const location = combined.match(/(?:[\w./-]+\.spec\.ts:\d+(?::\d+)?)/)?.[0];
+
   return [
-    assertion.replace(/^Error:\s*/i, "").slice(0, 350),
+    `Error: ${assertion.replace(/^Error:\s*/i, "").slice(0, 350)}`,
     expected ? `Expected: ${expected}` : "",
-    received ? `Actual: ${received}` : "",
+    received ? `Received: ${received}` : "",
+    timeout ? `Timeout: ${timeout}` : "",
     location ? `Location: ${location}` : "",
   ].filter(Boolean).join("\n");
 }
