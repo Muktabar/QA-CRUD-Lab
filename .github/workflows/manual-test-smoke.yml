@@ -41,8 +41,8 @@ jobs:
         run: npm ci
         working-directory: tests
 
-      - name: Install Chromium and system dependencies
-        run: npx playwright install --with-deps chromium
+      - name: Install Chromium
+        run: npx playwright install chromium
         working-directory: tests
 
       - name: Validate required configuration
