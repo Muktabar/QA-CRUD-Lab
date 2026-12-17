@@ -14,12 +14,6 @@ modules:
         function: resolver
       render: native
       title: Workflow Execution Report
-    - key: live-readiness
-      resource: live-readiness-resource
-      resolver:
-        function: resolver
-      render: native
-      title: Live Readiness
 
   webtrigger:
     - key: test-history-ingest
@@ -64,8 +58,6 @@ resources:
       entry: jira-test-history.jsx
   - key: workflow-report
     path: src/frontend/workflow-report-resource/index.jsx
-  - key: live-readiness-resource
-    path: src/frontend/live-readiness-resource/index.jsx
 
 app:
   runtime:
