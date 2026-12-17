@@ -76,6 +76,10 @@ jobs:
       - name: Install Chromium
         run: npx playwright install chromium
 
+      - name: Capture workflow start time
+        id: execution-start
+        run: echo "started_at=$(date -u +'%Y-%m-%dT%H:%M:%SZ')" >> "$GITHUB_OUTPUT"
+
       - name: Run the requested Test Case
         env:
           TEST_ID: ${{ inputs.test_id }}
@@ -97,10 +101,6 @@ jobs:
             export DB_PASSWORD="${{ secrets.DB_PASSWORD }}"
             export DB_SSL="${{ secrets.DB_SSL }}"
           fi
-
-      - name: Capture workflow start time
-        id: execution-start
-        run: echo "started_at=$(date -u +'%Y-%m-%dT%H:%M:%SZ')" >> "$GITHUB_OUTPUT"
 
           npx playwright test
 
