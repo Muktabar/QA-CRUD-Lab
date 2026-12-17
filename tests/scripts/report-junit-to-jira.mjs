@@ -296,79 +296,55 @@ async function reportOne(testCase) {
   }
 
   const executedAt = new Date().toISOString();
-
-  // 1. Update Jira's latest automation result fields.
-  await jiraRequest(`/rest/api/3/issue/${issueKey}`, {
-    method: "PUT",
-    body: JSON.stringify({
-      fields: {
-        customfield_10091: {
-          value: testCase.result,
-        },
-        customfield_10092: executedAt,
-        customfield_10093: testCase.errorMessage
-          ? {
-              type: "doc",
-              version: 1,
-              content: [
-                {
-                  type: "paragraph",
-                  content: [
-                    {
-                      type: "text",
-                      text: testCase.errorMessage,
-                    },
-                  ],
-                },
-              ],
-            }
-          : null,
-        customfield_10094: runUrl,
-      },
-    }),
-  });
-
-  // 2. Preserve the existing Jira execution comment.
-  const commentText = [
-    `Automated execution: ${testCase.result}`,
-    `Test ID: ${testCase.id}`,
-    `Executed at: ${executedAt}`,
-    `GitHub Actions run: ${runUrl}`,
-    testCase.errorMessage
-      ? `Error: ${testCase.errorMessage}`
-      : "Error: None",
-  ].join("\n");
-
-  await jiraRequest(`/rest/api/3/issue/${issueKey}/comment`, {
-    method: "POST",
-    body: JSON.stringify({
-      body: {
-        type: "doc",
-        version: 1,
-        content: [
-          {
-            type: "paragraph",
-            content: [
-              {
-                type: "text",
-                text: commentText,
-              },
-            ],
-          },
-        ],
-      },
-    }),
-  });
-
-  // 3. Independently submit the execution to Forge.
-  // A Forge failure does not undo successful Jira reporting.
+  let jiraError = "";
   let historyError = "";
 
+  // 1. Update Jira's latest automation result fields.
+  // This is independent of Forge history submission.
+  try {
+    await jiraRequest(`/rest/api/3/issue/${issueKey}`, {
+      method: "PUT",
+      body: JSON.stringify({
+        fields: {
+          customfield_10091: {
+            value: testCase.result,
+          },
+          customfield_10092: executedAt,
+          customfield_10093: testCase.errorMessage
+            ? {
+                type: "doc",
+                version: 1,
+                content: [
+                  {
+                    type: "paragraph",
+                    content: [
+                      {
+                        type: "text",
+                        text: testCase.errorMessage,
+                      },
+                    ],
+                  },
+                ],
+              }
+            : null,
+          customfield_10094: runUrl,
+        },
+      }),
+    });
+  } catch (error) {
+    jiraError = String(error?.message ?? error);
+    console.error(
+      `Jira field update failed for ${testCase.id}: ${jiraError}`
+    );
+  }
+
+  // 2. Record the execution in Forge Test History.
+  // No Jira comment is created; Forge is the execution-history store.
+  // A failure in either system does not prevent reporting to the other.
   try {
     await submitForgeHistory(testCase, issueKey, executedAt);
   } catch (error) {
     historyError = String(error?.message ?? error);
-
     console.error(
       `Forge history failed for ${testCase.id}: ${historyError}`
     );
@@ -378,6 +354,7 @@ async function reportOne(testCase) {
     id: testCase.id,
     issueKey,
     result: testCase.result,
+    jiraError,
     historyError,
   };
 }
@@ -432,6 +409,13 @@ async function worker() {
 
       results.push(reported);
 
+      if (reported.jiraError) {
+        failures.push({
+          id: reported.id,
+          error: reported.jiraError,
+        });
+      }
+
       if (reported.historyError) {
         historyFailures.push({
           id: reported.id,
@@ -440,7 +424,7 @@ async function worker() {
       }
 
       console.log(
-        `Reported ${reported.id} -> ${reported.issueKey}: ${reported.result}`
+        `Processed ${reported.id} -> ${reported.issueKey}: ${reported.result}`
       );
     } catch (error) {
       failures.push({
