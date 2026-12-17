@@ -148,9 +148,9 @@ function validateRecord(record) {
 function validateWorkflowRecord(record) {
   if (!record || typeof record !== 'object' || Array.isArray(record)) return false;
   if (record.recordType !== 'workflow') return false;
-  if (!/^\\d{1,30}$/.test(String(record.runId ?? ''))) return false;
+  if (!/^\d{1,30}$/.test(String(record.runId ?? ''))) return false;
   if (!Number.isInteger(record.runAttempt) || record.runAttempt < 1) return false;
-  if (typeof record.repository !== 'string' || !/^[A-Za-z0-9_.-]+\\/[A-Za-z0-9_.-]+$/.test(record.repository)) return false;
+  if (typeof record.repository !== 'string' || !/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(record.repository)) return false;
   if (typeof record.workflowName !== 'string' || record.workflowName.length < 1 || record.workflowName.length > 200) return false;
   if (!['TEST_SMOKE', 'TEST_REGRESSION', 'SINGLE_TEST'].includes(record.workflowType)) return false;
   if (!['TEST'].includes(record.environment)) return false;
