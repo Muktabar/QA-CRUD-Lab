@@ -101,7 +101,7 @@ function getStatusAppearance(status) {
 function App() {
   const context = useProductContext();
   const projectKey = context?.extension?.project?.key;
-  const jiraBaseUrl = (context?.siteUrl ?? '').replace(/\\/+$/, '');
+  const jiraBaseUrl = (context?.siteUrl ?? '').replace(/\/+$/, '');
 
   const [issues, setIssues] = useState([]);
   const [workflowRecords, setWorkflowRecords] = useState([]);
