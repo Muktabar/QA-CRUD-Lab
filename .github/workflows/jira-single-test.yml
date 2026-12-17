@@ -1,4 +1,3 @@
-
 name: Jira — Run Single Test Case
 
 on:
@@ -25,9 +24,7 @@ jobs:
     name: Run ${{ inputs.test_id }} from Jira
     runs-on: ubuntu-latest
     timeout-minutes: 20
-
     environment: ${{ contains(fromJSON('["BE-POS-006","BE-POS-007"]'), inputs.test_id) && 'production' || 'test' }}
-
     defaults:
       run:
         working-directory: tests
@@ -104,19 +101,7 @@ jobs:
 
           npx playwright test
 
-      - name: Write workflow summary
-        if: always()
-        env:
-          TEST_ID: ${{ inputs.test_id }}
-          JIRA_ISSUE_KEY: ${{ inputs.jira_issue_key }}
-          RESULT: ${{ job.status }}
-        run: |
-          {
-            echo "## Jira-triggered single Test Case"
-            echo "- Test ID: ${TEST_ID}"
-            echo "- Jira issue: ${JIRA_ISSUE_KEY}"
-            echo "- Workflow result: ${RESULT}"
-          } >> "$GITHUB_STEP_SUMMARY"      - name: Upload Playwright report and failure evidence
+      - name: Upload Playwright report and failure evidence
         id: upload-report
         if: always()
         uses: actions/upload-artifact@v4
@@ -135,18 +120,14 @@ jobs:
           JIRA_BASE_URL: ${{ secrets.JIRA_BASE_URL }}
           JIRA_EMAIL: ${{ secrets.JIRA_EMAIL }}
           JIRA_API_TOKEN: ${{ secrets.JIRA_API_TOKEN }}
-
           FORGE_HISTORY_URL: ${{ vars.FORGE_HISTORY_URL }}
           FORGE_HISTORY_TOKEN: ${{ secrets.FORGE_HISTORY_TOKEN }}
-
           PLAYWRIGHT_REPORT_URL: ${{ steps.upload-report.outputs.artifact-url }}
           JUNIT_FILE: ${{ contains(fromJSON('["BE-POS-006","BE-POS-007"]'), inputs.test_id) && 'test-results-production-smoke/junit.xml' || 'test-results/junit.xml' }}
-
           GITHUB_RUN_ID: ${{ github.run_id }}
           GITHUB_RUN_NUMBER: ${{ github.run_number }}
           GITHUB_RUN_ATTEMPT: ${{ github.run_attempt }}
           GITHUB_REPOSITORY: ${{ github.repository }}
-
           WORKFLOW_TYPE: SINGLE_TEST
           WORKFLOW_ENVIRONMENT: ${{ contains(fromJSON('["BE-POS-006","BE-POS-007"]'), inputs.test_id) && 'PRODUCTION' || 'TEST' }}
           WORKFLOW_STATUS: ${{ job.status }}
@@ -155,66 +136,6 @@ jobs:
           GITHUB_REF_NAME: ${{ github.ref_name }}
           GITHUB_SHA: ${{ github.sha }}
         run: node scripts/report-junit-to-jira.mjs
-
-e=module -e 'import mapping from "./scripts/jira-test-mapping.json" with { type: "json" }; console.log(mapping[process.env.TEST_ID] ?? "")')"
-
-          if [[ -z "$expected_issue" || "$expected_issue" != "$JIRA_ISSUE_KEY" ]]; then
-            echo "::error::The Test ID and Jira issue key do not match the repository allowlist."
-            exit 1
-          fi
-
-          if [[ "$TEST_ID" == "BE-DB-006" ]]; then
-            echo "::error::BE-DB-006 is a local Docker infrastructure test and cannot run in hosted Jira-triggered CI."
-            exit 1
-          fi
-
-          if [[ ! "$TEST_ID" =~ ^(BE-POS|BE-NEG|BE-DB|FE-UI|E2E)-[0-9]{3}$ ]]; then
-            echo "::error::Invalid Test ID format."
-            exit 1
-          fi
-
-          echo "Validated $TEST_ID → $JIRA_ISSUE_KEY."
-
-      - name: Set up Node.js 24
-        uses: actions/setup-node@v4
-        with:
-          node-version: 24
-          cache: npm
-          cache-dependency-path: tests/package-lock.json
-
-      - name: Install dependencies
-        run: npm ci
-
-      - name: Install Chromium
-        run: npx playwright install chromium
-
-      - name: Capture workflow start time
-        id: execution-start
-        run: echo "started_at=$(date -u +'%Y-%m-%dT%H:%M:%SZ')" >> "$GITHUB_OUTPUT"
-
-      - name: Run the requested Test Case
-        env:
-          TEST_ID: ${{ inputs.test_id }}
-        run: |
-          if [[ "$TEST_ID" == "BE-POS-006" || "$TEST_ID" == "BE-POS-007" ]]; then
-            export TARGET_ENV=production
-            export BASE_URL=https://qa-crud-lab-api.onrender.com
-            export SINGLE_TEST_ID="$TEST_ID"
-          else
-            export TARGET_ENV=test
-            export TEST_SUITE=single
-            export SINGLE_TEST_ID="$TEST_ID"
-            export BASE_URL="${{ vars.BASE_URL }}"
-            export FRONTEND_URL=https://qa-crud-lab-test.vercel.app/
-            export DB_HOST="${{ secrets.DB_HOST }}"
-            export DB_PORT="${{ secrets.DB_PORT }}"
-            export DB_NAME="${{ secrets.DB_NAME }}"
-            export DB_USER="${{ secrets.DB_USER }}"
-            export DB_PASSWORD="${{ secrets.DB_PASSWORD }}"
-            export DB_SSL="${{ secrets.DB_SSL }}"
-          fi
-
-          npx playwright test
 
       - name: Write workflow summary
         if: always()
