@@ -100,6 +100,8 @@ function App() {
         Jira issue: {issueKey || 'Loading issue context...'}
       </Text>
 
+      <Text>------------------------------</Text>
+
       {loading && (
         <Text>Loading execution history...</Text>
       )}
