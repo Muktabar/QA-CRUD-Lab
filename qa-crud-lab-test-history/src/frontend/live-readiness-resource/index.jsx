@@ -50,7 +50,7 @@ function isOptInInfrastructure(issue) {
   );
 }
 
-function getLinkedBugs(issue) {
+function getLinkedBugs(issue, jiraBaseUrl) {
   const links = issue.fields?.issuelinks ?? [];
   return links
     .map((link) => link.inwardIssue ?? link.outwardIssue)
@@ -62,7 +62,7 @@ function getLinkedBugs(issue) {
       statusCategory: bug.fields?.status?.statusCategory?.key ?? '',
       priority: bug.fields?.priority?.name ?? 'Unprioritized',
       labels: bug.fields?.labels ?? [],
-      url: 'https://' + window.location.hostname + '/browse/' + bug.key,
+      url: jiraBaseUrl + '/browse/' + bug.key,
     }))
     .filter((bug) => !['done', 'completed'].includes(bug.statusCategory) &&
       !['Done', 'Closed', 'Resolved'].includes(bug.status));
@@ -101,6 +101,7 @@ function getStatusAppearance(status) {
 function App() {
   const context = useProductContext();
   const projectKey = context?.extension?.project?.key;
+  const jiraBaseUrl = (context?.siteUrl ?? '').replace(/\\/+$/, '');
 
   const [issues, setIssues] = useState([]);
   const [workflowRecords, setWorkflowRecords] = useState([]);
@@ -224,8 +225,8 @@ function App() {
         executedAt: evidence?.executedAt ?? null,
         workflowName: evidence?.workflowName ?? '',
         runUrl: evidence?.runUrl ?? '',
-        bugs: getLinkedBugs(issue),
-        jiraUrl: 'https://' + window.location.hostname + '/browse/' + issue.key,
+        bugs: getLinkedBugs(issue, jiraBaseUrl),
+        jiraUrl: jiraBaseUrl ? jiraBaseUrl + '/browse/' + issue.key : '',
       };
     });
 
