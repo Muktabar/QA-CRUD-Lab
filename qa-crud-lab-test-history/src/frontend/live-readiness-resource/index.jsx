@@ -39,8 +39,16 @@ function getCustomValue(value) {
 function isSuperseded(issue) {
   const summary = issue.fields?.summary ?? '';
   const labels = issue.fields?.labels ?? [];
-  return /\b(duplicate|superseded)\b/i.test(summary) ||
-    labels.some((label) => /^(duplicate|superseded)$/i.test(label));
+
+  // Exclude records only when Jira explicitly marks the issue as obsolete.
+  // Do not match the word "duplicate" anywhere in a test description:
+  // legitimate tests such as duplicate-email validation must remain in scope.
+  const hasObsoleteSummaryPrefix = /^\s*(?:duplicate|superseded)\s*(?:[-:—]|$)/i.test(summary);
+  const hasObsoleteLabel = labels.some((label) =>
+    /^(?:duplicate-superseded|duplicate|superseded)$/i.test(label.trim())
+  );
+
+  return hasObsoleteSummaryPrefix || hasObsoleteLabel;
 }
 
 function isOptInInfrastructure(issue) {
