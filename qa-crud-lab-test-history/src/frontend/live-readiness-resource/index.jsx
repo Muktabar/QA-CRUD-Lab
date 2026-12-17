@@ -181,13 +181,14 @@ function App() {
         if (!test.issueKey || !test.testId) continue;
         const previous = latestByIssue.get(test.issueKey);
         const currentTime = Date.parse(workflow.startedAt);
-        const previousTime = previous ? Date.parse(previous.executedAt) : -1;
+        const previousTime = previous ? Date.parse(previous.startedAt) : -1;
 
         if (!previous || currentTime > previousTime ||
           (currentTime === previousTime && workflow.runAttempt > previous.runAttempt)) {
           latestByIssue.set(test.issueKey, {
             testId: test.testId,
             result: mapResult(test.result),
+            startedAt: workflow.startedAt,
             executedAt: workflow.finishedAt || workflow.startedAt,
             workflowName: workflow.workflowName,
             workflowType: workflow.workflowType,
