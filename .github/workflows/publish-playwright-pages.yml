@@ -40,14 +40,14 @@ jobs:
 
       - name: Build sanitized public HTML summary
         env:
-          SOURCE_WORKFLOW: ${{ github.event.workflow.name }}
+          SOURCE_WORKFLOW: ${{ github.event.workflow_run.name }}
           SOURCE_RUN_NUMBER: ${{ github.event.workflow_run.run_number }}
           SOURCE_RUN_ID: ${{ github.event.workflow_run.id }}
           SOURCE_RUN_ATTEMPT: ${{ github.event.workflow_run.run_attempt }}
           SOURCE_CONCLUSION: ${{ github.event.workflow_run.conclusion }}
           SOURCE_BRANCH: ${{ github.event.workflow_run.head_branch }}
           SOURCE_SHA: ${{ github.event.workflow_run.head_sha }}
-          SOURCE_CREATED_AT: ${{ github.event.workflow_run.created_at }}
+          SOURCE_CREATED_AT: ${{ github.event.workflow_run.updated_at }}
           SOURCE_HTML_URL: ${{ github.event.workflow_run.html_url }}
         run: |
           python - <<'PY'
