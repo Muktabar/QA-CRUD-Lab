@@ -476,7 +476,7 @@ async function submitWorkflowExecution(counts, testCases) {
     branch: process.env.GITHUB_REF_NAME ?? "unknown",
     commitSha: process.env.GITHUB_SHA,
     runUrl,
-    workflowStatus: process.env.WORKFLOW_STATUS ?? "FAILURE",
+    workflowStatus: (process.env.WORKFLOW_STATUS ?? "failure").toUpperCase(),
     startedAt: process.env.WORKFLOW_STARTED_AT ?? new Date().toISOString(),
     finishedAt: new Date().toISOString(),
     counts: {
