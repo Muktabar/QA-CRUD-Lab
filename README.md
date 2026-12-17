@@ -2,7 +2,7 @@
 
 End-to-end QA Automation and CI/CD portfolio project. It demonstrates requirements-driven testing of a full-stack Employee Management application across UI, REST API, end-to-end flows and PostgreSQL, with Playwright, GitHub Actions, Jira Cloud and Atlassian Forge.
 
-**Status:** Working pilot/reference implementation. TEST Smoke and TEST Regression workflow-level reporting have been verified in Jira. The project-level Workflow Execution Report groups runs by TEST Smoke, TEST Regression and Single Test. Jira-triggered TEST Single Test still needs end-to-end verification; Production Smoke workflow-level reporting is deferred. The next planned product phase is defect lifecycle and release-readiness reporting.
+**Status:** Working pilot/reference implementation. TEST Smoke and TEST Regression workflow-level reporting have been verified in Jira; Single Test workflow reporting has also been exercised. The current feature branch adds a Forge Live Readiness project page and Playwright artifact links. Forge lint, development deployment and end-to-end verification of the latest branch changes are still pending. Production Smoke workflow-level reporting is deferred.
 
 ## Technology
 
@@ -17,7 +17,7 @@ End-to-end QA Automation and CI/CD portfolio project. It demonstrates requiremen
 | Runtime | Node.js, npm | Test execution |
 | Test management | Jira Cloud | Test Case issues, metadata, latest results, manual triggers |
 | CI | GitHub Actions | PR validation and test workflow execution |
-| Jira app | Atlassian Forge, @forge/react | Test History UI and planned workflow report |
+| Jira app | Atlassian Forge, @forge/react | Test History, Workflow Execution Report and Live Readiness pages |
 | Forge storage | @forge/kvs | Historical execution records |
 | Hosting | Vercel, Render | Frontend and API deployments |
 | Version control | Git, GitHub | Branches, commits, PRs and workflows |
@@ -87,7 +87,7 @@ Responsibility split:
                          v
                  Test History on Jira issue
 
-Planned extension: each workflow run will also create one parent workflow execution record, displayed on a project-level Workflow Execution Report page.
+Each workflow run creates a parent workflow execution record displayed on the project-level Workflow Execution Report page. The current feature branch also adds a Live Readiness page that derives a current TEST evidence view from these records.
 
 ## Requirements and test design
 
@@ -245,13 +245,27 @@ GitHub Environment test:
 
 Forge stores its ingestion token as an environment variable/secret. The GitHub secret must match. Never commit credentials or paste tokens into source, issue descriptions, screenshots or documentation.
 
+## Live Readiness MVP (current feature branch)
+
+The Forge Live Readiness project page is implemented on `feature/forge-live-readiness-mvp` in the existing Forge app. It currently:
+- Retrieves QACR Test Cases from Jira and workflow execution records from Forge KVS.
+- Uses latest eligible TEST Smoke, TEST Regression or Single Test evidence; Production Smoke and local infrastructure are excluded.
+- Applies a 7-day evidence freshness threshold and reports READY only when every in-scope Test Case has fresh passing evidence.
+- Excludes duplicate/superseded and opt-in/infrastructure Test Cases from the current denominator.
+- Displays linked open Bugs separately; Bugs do not yet block readiness automatically because release impact / criticality is not configured.
+- Shows Test Case, GitHub Actions run and Playwright artifact download links. GitHub artifact links have finite retention and download an artifact; they are not permanent HTML hosting.
+
+The branch still requires Forge lint, development deployment and a fresh workflow run to verify report URL ingestion/display. The current MVP does not yet support release/version selection, configurable release scope, Test Criticality, approved exceptions or immutable QA sign-off snapshots.
+
 ## Current limitations
 
 - Portfolio pilot/reference architecture, not a production-certified enterprise platform.
 - Hosted test concurrency is limited to protect the shared TEST environment.
 - Infrastructure restart tests are local only.
 - Production testing is read-only.
-- Workflow-level reporting is verified for TEST Smoke and TEST Regression. Jira-triggered TEST Single Test remains to be verified end to end; Production Smoke workflow-level reporting is deferred.\n- Workflow Execution Report currently links to the GitHub Actions run. A direct Playwright HTML report artifact link is a planned enhancement; GitHub artifacts have finite retention and are not permanent report hosting.\n- Release Readiness and immutable Release Snapshots are planned, not implemented.
+- Workflow-level reporting has been exercised for TEST Smoke, TEST Regression and Single Test; Production Smoke workflow-level reporting is deferred.
+- Live Readiness is implemented on the current feature branch but is not yet confirmed deployed/verified.
+- Playwright artifact link is an artifact download, not direct permanent HTML hosting; GitHub artifact retention is finite.
 - Production Smoke currently reports to Jira; verify Forge history ingestion before claiming Production runs are stored in Forge.
 - FE-UI-001 may intentionally contain a failure for demonstration. Check current source before treating a Regression failure as an application defect.
 - Test count changes over time; use actual JUnit output as authority.
