@@ -18,10 +18,7 @@ resolver.define('getExecutionHistory', async (req) => {
 
   let query = kvs
     .query()
-    .where(
-      'key',
-      WhereConditions.beginsWith(\`test-history#\${issueKey}#\`)
-    )
+    .where('key', WhereConditions.beginsWith('test-history#' + issueKey + '#'))
     .limit(PAGE_SIZE);
 
   if (cursor) {
@@ -46,7 +43,7 @@ async function getAllWorkflowRecords(projectKey) {
   do {
     let query = kvs
       .query()
-      .where('key', WhereConditions.beginsWith(\`workflow-execution#\${projectKey}#\`))
+      .where('key', WhereConditions.beginsWith('workflow-execution#' + projectKey + '#'))
       .limit(WORKFLOW_PAGE_SIZE);
 
     if (cursor) {
