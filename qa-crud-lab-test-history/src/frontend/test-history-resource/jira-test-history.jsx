@@ -137,9 +137,11 @@ function App() {
             </Text>
 
             {execution.errorMessage && (
-              <Text>
-                {execution.errorMessage}
-              </Text>
+              <Stack space="space.050">
+                {execution.errorMessage.split(/\r?\n/).map((line, lineIndex) => (
+                  <Text key={lineIndex}>{line || " "}</Text>
+                ))}
+              </Stack>
             )}
 
             {execution.runUrl && (
