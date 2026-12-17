@@ -77,11 +77,11 @@ function conciseFailure(message, detail) {
     .replace(/^.*?\b(tests\/)/, "$1");
 
   return [
-    `Error: \${assertion.slice(0, 350)}`,
-    expected ? `Expected: \${expected}` : "",
-    received ? `Received: \${received}` : "",
-    timeout ? `Timeout: \${timeout}` : "",
-    location ? `Location: \${location}` : "",
+    `Error: ${assertion.slice(0, 350)}`,
+    expected ? `Expected: ${expected}` : "",
+    received ? `Received: ${received}` : "",
+    timeout ? `Timeout: ${timeout}` : "",
+    location ? `Location: ${location}` : "",
   ]
     .filter(Boolean)
     .join("\n");
