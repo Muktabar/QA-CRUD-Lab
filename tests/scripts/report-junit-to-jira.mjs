@@ -18,6 +18,7 @@ for (const key of required) {
 }
 
 const runUrl = `https://github.com/${process.env.GITHUB_REPOSITORY}/actions/runs/${process.env.GITHUB_RUN_ID}`;
+const executionId = `${process.env.GITHUB_RUN_ID}-${process.env.GITHUB_RUN_ATTEMPT ?? 1}`;
 const junitPath = process.env.JUNIT_FILE ?? "test-results/junit.xml";
 const baseUrl = process.env.JIRA_BASE_URL.replace(/\/$/, "");
 const auth = Buffer.from(
@@ -458,6 +459,55 @@ await Promise.all(
 );
 
 // Print final reporting summary.
+async function submitWorkflowExecution(counts, testCases) {
+  // Production single-test runs are deliberately deferred with Production Smoke.
+  if (process.env.WORKFLOW_ENVIRONMENT !== "TEST") {
+    console.log("Workflow-level reporting skipped for non-TEST execution.");
+    return;
+  }
+  const record = {
+    recordType: "workflow",
+    runId: process.env.GITHUB_RUN_ID,
+    runAttempt: Number(process.env.GITHUB_RUN_ATTEMPT ?? 1),
+    repository: process.env.GITHUB_REPOSITORY,
+    workflowName: process.env.GITHUB_WORKFLOW_NAME ?? "GitHub Actions workflow",
+    workflowType: process.env.WORKFLOW_TYPE,
+    environment: "TEST",
+    branch: process.env.GITHUB_REF_NAME ?? "unknown",
+    commitSha: process.env.GITHUB_SHA,
+    runUrl,
+    workflowStatus: process.env.WORKFLOW_STATUS ?? "FAILURE",
+    startedAt: process.env.WORKFLOW_STARTED_AT ?? new Date().toISOString(),
+    finishedAt: new Date().toISOString(),
+    counts: {
+      total: testCases.length,
+      passed: counts.PASSED,
+      failed: counts.FAILED,
+      errors: counts.ERROR,
+      skipped: counts.SKIPPED,
+    },
+    tests: testCases.map(test => ({
+      testId: test.id,
+      issueKey: mapping[test.id],
+      result: test.result,
+    })),
+  };
+  const response = await fetch(process.env.FORGE_HISTORY_URL, {
+    method: "POST",
+    headers: {
+      Authorization: `Bearer ${process.env.FORGE_HISTORY_TOKEN}`,
+      "Content-Type": "application/json",
+      Accept: "application/json",
+    },
+    body: JSON.stringify(record),
+  });
+  const body = await response.text();
+  if (!response.ok) {
+    throw new Error(`Forge workflow history API ${response.status}: ${body.slice(0, 1000)}`);
+  }
+  console.log(`Forge workflow execution recorded: ${executionId}`);
+}
+
 const counts = {
   PASSED: 0,
   FAILED: 0,
@@ -485,6 +535,13 @@ console.log(
     2
   )
 );
+
+try {
+  await submitWorkflowExecution(counts, testCases);
+} catch (error) {
+  console.error(`Forge workflow execution reporting failed: ${String(error?.message ?? error)}`);
+  historyFailures.push({ id: "WORKFLOW", error: String(error?.message ?? error) });
+}
 
 // A reporting failure should make the workflow visibly fail.
 if (
