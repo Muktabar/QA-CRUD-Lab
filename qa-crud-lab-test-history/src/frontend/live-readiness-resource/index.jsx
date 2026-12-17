@@ -62,7 +62,7 @@ function getLinkedBugs(issue) {
       statusCategory: bug.fields?.status?.statusCategory?.key ?? '',
       priority: bug.fields?.priority?.name ?? 'Unprioritized',
       labels: bug.fields?.labels ?? [],
-      url: \`https://\${window.location.hostname}/browse/\${bug.key}\`,
+      url: 'https://' + window.location.hostname + '/browse/' + bug.key,
     }))
     .filter((bug) => !['done', 'completed'].includes(bug.statusCategory) &&
       !['Done', 'Closed', 'Resolved'].includes(bug.status));
@@ -121,7 +121,7 @@ function App() {
     setError('');
 
     try {
-      const jql = \`project = \${PROJECT_KEY} AND issuetype = "Test Case" ORDER BY key ASC\`;
+      const jql = 'project = ' + PROJECT_KEY + ' AND issuetype = "Test Case" ORDER BY key ASC';
       const allIssues = [];
       let nextPageToken = null;
       let isLast = false;
@@ -136,12 +136,12 @@ function App() {
         if (nextPageToken) params.set('nextPageToken', nextPageToken);
 
         const response = await requestJira(
-          \`/rest/api/3/search/jql?\${params.toString()}\`,
+          '/rest/api/3/search/jql?' + params.toString(),
           { headers: { Accept: 'application/json' } }
         );
 
         if (!response.ok) {
-          throw new Error(\`Jira search failed (HTTP \${response.status}).\`);
+          throw new Error('Jira search failed (HTTP ' + response.status + ').');
         }
 
         const page = await response.json();
@@ -225,7 +225,7 @@ function App() {
         workflowName: evidence?.workflowName ?? '',
         runUrl: evidence?.runUrl ?? '',
         bugs: getLinkedBugs(issue),
-        jiraUrl: \`https://\${window.location.hostname}/browse/\${issue.key}\`,
+        jiraUrl: 'https://' + window.location.hostname + '/browse/' + issue.key,
       };
     });
 
