@@ -110,44 +110,56 @@ There are two functional suite tags. @infrastructure is a local-only marker. TES
 
 **Result:** latest result is synchronised to Jira; individual historical test runs are retained in Forge.
 
-### Phase 8 — Workflow-level execution reporting (current)
+### Phase 8 — Workflow-level execution reporting (implemented; validation in progress)
 
-The new requirement is to answer both:
-- What happened to an individual Test Case over time?
-- What happened in a particular workflow execution, and which tests failed in it?
+The project now records and displays workflow-level execution history in Jira, in addition to the existing per-Test-Case history.
 
-Agreed locations:
-- Jira Test Case → existing Test History tab: per-test history.
-- Jira project navigation → new Workflow Execution Report: project-wide workflow run history and drill-down.
+#### Agreed locations
+- Jira Test Case → existing Test History tab: historical executions for one test.
+- Jira project navigation → Workflow Execution Report: workflow runs grouped by suite.
 
-Agreed design:
-- Extend the existing Forge app, do not create a second app.
-- Store one workflow-level parent record per GitHub run/attempt.
-- Associate each per-test record with its parent execution.
-- Add a dedicated Jira project page.
-- Keep QACR-130 and QACR-131 as launchers only.
-- Do not create a Jira Task per run or a new issue type.
+#### Implemented design
+- Extended the existing Forge app; no second Forge app.
+- Added a Jira projectPage module named Workflow Execution Report.
+- Added a workflow-parent record stored separately in Forge KVS.
+- Parent identity is GitHub run ID + run attempt; reruns are distinct attempts and ingestion is intended to be idempotent.
+- Individual test history records carry an executionId linking them to the parent workflow execution.
+- Workflow records include run number, workflow name/type, TEST environment, repository, branch, commit SHA, GitHub run URL, timestamps, workflow result, aggregate counts and test references.
+- Project page groups executions into three independently collapsible sections: TEST Smoke, TEST Regression and Single Test. All groups start collapsed.
+- Each execution displays the GitHub Actions run number (for example, Manual TEST Smoke #10), attempt, result, test counts, branch, commit and GitHub run link.
+- Production Smoke workflow-level reporting is deliberately deferred.
+- No Jira issue is created per run. QACR-130 and QACR-131 remain suite launcher Tasks.
+
+#### Validation completed
+- Forge lint/deploy and development installation upgrade completed successfully after fixing resolver wiring and workflow-record ingestion.
+- Workflow Execution Report is visible in QA-CRUD-Lab project navigation and successfully loads execution data.
+- TEST Smoke reporting verified; examples include run #9 and run #10, each showing four passed tests.
+- TEST Regression reporting verified; run #12 displayed 89 total, 88 passed and 1 failed.
+- Dashboard grouping and GitHub run-number display verified.
+- All dropdowns were changed to start collapsed.
+- Single Test reporting is configured in the feature branch but still requires an end-to-end execution and verification.
+- Production Smoke reporting remains deferred.
+- Playwright HTML report artifact linking has been identified as a useful enhancement but is not implemented yet.
 
 #### Current feature branch
-
 Branch: feature/workflow-execution-report-navigation  
 Base: main  
-Main has not been changed by this feature.
+Latest known feature HEAD at this update: e75b423940abeaebcdb38cab7c87921127f1fcbd
 
-Commits:
-- 8a496e7 — initial project page scaffold and manifest registration.
-- fc8e010 — corrected Forge project-page manifest/resource keys after lint feedback.
+This branch has no open pull request at the time of this update. Do not merge based on the existence of the Jira page alone; create/review a PR after the remaining validations and checks.
 
-Page scaffold:
+The project page resource is:
 qa-crud-lab-test-history/src/frontend/workflow-report-resource/index.jsx
 
-Manifest scaffold intends to register:
-- Jira module: jira:projectPage.
-- Module key: workflow-exec-report.
-- Resource key: workflow-report.
-- Resource path: src/frontend/workflow-report-resource/index.jsx.
+The Jira project-page module is registered in:
+qa-crud-lab-test-history/manifest.yml
 
-**Current status:** The first deployment failed Forge lint. The manifest was then corrected and committed as fc8e010, but a successful local lint/deploy has not yet been confirmed. The project page is not yet confirmed installed or visible. Verify exact placement in the Jira project experience; if it appears under a different Apps/navigation location, inspect supported extension points rather than assuming placement.
+#### Next implementation direction
+1. Finish end-to-end validation of Jira-triggered TEST Single Test reporting.
+2. Add a Playwright HTML report artifact link to each workflow execution, alongside the GitHub Actions run link. Prefer linking to the run's named artifact initially; do not imply that a finite-retention GitHub artifact is permanent hosting.
+3. Review workflow reporting for failed, skipped, errored and rerun attempts, not just successful runs.
+4. Then prepare and review a PR to main after checks pass.
+
 
 ## 4. Data architecture
 
@@ -206,70 +218,64 @@ The project report page should show:
 
 A workflow may contain a failed test while Jira/Forge reporting succeeds. Those statuses must not be conflated.
 
-## 5. Immediate next steps
+## 5. Roadmap and immediate next steps
 
-### Step 1 — Finish Jira project navigation
-1. Pull feature/workflow-execution-report-navigation locally.
-2. Run forge.cmd lint.
-3. Resolve remaining manifest/resource/React errors based on actual output.
-4. Run forge.cmd deploy --environment development.
-5. Run forge.cmd install --upgrade --environment development.
-6. Open QA-CRUD-Lab in Jira and verify the project page is accessible.
-7. Open an existing Test Case and confirm Test History still works.
-8. Do not merge before verification.
+### Phase A — Complete workflow execution reporting
+1. Validate Jira-triggered TEST Single Test end to end.
+2. Confirm per-test records and parent workflow record share the same executionId.
+3. Confirm Jira latest-result fields and Test History still update correctly.
+4. Test failure and rerun-attempt behavior; reconcile parent counts against JUnit.
+5. Add a Playwright HTML report artifact link to each execution record and UI. Start with a link to the artifact associated with the GitHub run; consider persistent hosting only if long-term access is required.
+6. Keep Production Smoke workflow-level reporting deferred until TEST workflows are stable.
+7. Open a PR from feature/workflow-execution-report-navigation to main, review diff/checks, and merge only after the above validations.
 
-### Step 2 — Implement workflow-level ingestion
-1. Inspect current Forge ingestion and KVS key strategy.
-2. Add a typed workflow execution record, either with a separate endpoint/function or a backward-compatible record discriminator.
-3. Add a workflow execution KVS key.
-4. Associate per-test records with executionId.
-5. Make ingestion idempotent by run ID and attempt.
-6. Validate all incoming fields and do not log secrets or request bodies.
-7. Preserve existing Test History.
+### Phase B — Defect lifecycle demonstration
+1. Use Jira's existing Bug issue type rather than creating a duplicate Defect type unless the project configuration requires otherwise.
+2. Link Bugs to affected Test Cases and, where possible, the specific workflow execution/test execution evidence.
+3. Demonstrate realistic scenarios: genuine product defect, external dependency block, accepted low-risk defect/exception, and a test excluded from a particular release.
+4. Do not create a Bug automatically for every failed assertion. A failure is evidence; triage must distinguish product defects from test-script, data and environment failures.
+5. Keep severity (impact) separate from priority (urgency).
 
-### Step 3 — Update GitHub Actions reporting
-Send consistent metadata for each supported workflow:
-- workflow type/name/file
-- run ID and attempt
-- repository, branch/ref and commit SHA
-- target environment
-- GitHub run URL
-- start/completion time where available
-- aggregate test counts derived from JUnit XML
-- individual test results
+### Phase C — Release scope and Live Readiness
+Create a project-level Live Readiness view that calculates the current state from the latest eligible execution per in-scope Test Case.
 
-Keep reporting under if: always(). Handle missing JUnit and reporting failures transparently. A successful reporter must not turn a failed test suite green.
+Proposed information:
+- Release/version and target environment/scope selection.
+- In-scope, out-of-scope and not-yet-classified Test Cases.
+- Latest result per Test Case: Passed, Failed, Error, Blocked, Not Executed or Stale.
+- Last execution timestamp and evidence age.
+- Test criticality and test layer.
+- Linked open Bugs, severity and release impact.
+- Approved exceptions, owner/approver and expiry/review date.
+- Workflow/individual execution references and links to GitHub evidence.
 
-Cover Jira single test, TEST Smoke, TEST Regression and Production Smoke. PR Validation can be included later if deliberately chosen; it currently does not use Jira/Forge reporting.
+Rules:
+- Preserve every execution in history; Live Readiness is a current calculation, not a daily document archive.
+- Do not mix TEST and Production evidence without an explicit policy.
+- Define which environments, suite types and execution age qualify as valid release evidence.
+- A later passing run may supersede an earlier failure for current status, but the earlier failure remains in history.
+- A critical failure may block release even when the overall pass rate is high.
+- Out-of-scope is not Passed; Blocked is not a product defect by default.
 
-### Step 4 — Build the report UI
-- Query workflow execution records.
-- Add pagination and newest-first sorting.
-- Add workflow/environment/status filters.
-- Show run summary and GitHub link.
-- Expand to individual test details and Jira issue links.
-- Handle loading, empty and error states.
+### Phase D — Release Snapshots and QA sign-off
+Add a separate action to capture a point-in-time release assessment.
 
-### Step 5 — End-to-end validation
-Run TEST Smoke, TEST Regression, Jira Single Test and Production Smoke. Verify:
-- One workflow record per run/attempt.
-- Each test result references the correct execution.
-- Failures appear under the correct workflow.
-- Reruns are separate attempts, not duplicates.
-- Test History still works.
-- Jira latest fields update correctly.
-- GitHub links target the correct run.
-- Summary counts reconcile with JUnit.
-- Reporting failures are visible and never silently treated as test passes.
+A snapshot should preserve:
+- Release/version, environment, scope and snapshot timestamp.
+- Exact Test Case set and each selected result.
+- Execution IDs, timestamps, workflow/run links and commit references.
+- Passed/failed/blocked/stale/not-executed counts.
+- Linked Bugs and their status/severity.
+- Accepted exceptions, rationale, approver and expiry.
+- QA decision, approver and sign-off comments.
 
-### Step 6 — Review and merge
-- Update documentation based on actual implementation.
-- Run lint and relevant checks.
-- Open PR from feature/workflow-execution-report-navigation to main.
-- Review diff and checks.
-- Merge only after validation.
-- Deploy Forge development from merged code after approval.
-- Deploy to any other environment only when explicitly intended.
+Snapshots are immutable evidence. New test results update Live Readiness but must not silently rewrite an already approved snapshot. Corrections should be represented by a new snapshot or an explicit amendment.
+
+### Phase E — Optional publication/integrations
+- Confluence export or a Confluence QA summary page is optional, not a dependency.
+- Keep the reporting model independent of Confluence so projects using Jira without Confluence can still use it.
+- Consider PDF/export only after the underlying release data and sign-off model are stable.
+
 
 ## 6. Deferred future ideas
 
