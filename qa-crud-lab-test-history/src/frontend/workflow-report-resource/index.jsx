@@ -1,9 +1,11 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import LiveReadinessApp from '../live-readiness-resource/index.jsx';
 import { invoke } from '@forge/bridge';
 
 import ForgeReconciler, {
   Button,
   Heading,
+  Inline,
   Link,
   Stack,
   Text,
@@ -51,6 +53,7 @@ function App() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [expandedGroups, setExpandedGroups] = useState({});
+  const [activeView, setActiveView] = useState('workflows');
 
   const loadExecutions = useCallback(async () => {
     if (!projectKey) return;
@@ -88,6 +91,24 @@ function App() {
 
   return (
     <Stack space="space.300">
+      <Inline space="space.100">
+        <Button
+          appearance={activeView === 'workflows' ? 'primary' : 'subtle'}
+          onClick={() => setActiveView('workflows')}
+        >
+          Workflow Execution Report
+        </Button>
+        <Button
+          appearance={activeView === 'readiness' ? 'primary' : 'subtle'}
+          onClick={() => setActiveView('readiness')}
+        >
+          Live Readiness
+        </Button>
+      </Inline>
+      {activeView === 'readiness' ? (
+        <LiveReadinessApp />
+      ) : (
+        <>
       <Heading as="h1">Workflow Execution Report</Heading>
       <Text>Project: {projectKey || 'Loading project context...'}</Text>
       <Button onClick={loadExecutions} isDisabled={loading}>
@@ -119,6 +140,8 @@ function App() {
           </Stack>
         );
       })}
+        </>
+      )}
     </Stack>
   );
 }
