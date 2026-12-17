@@ -289,6 +289,7 @@ async function submitForgeHistory(testCase, issueKey, executedAt) {
       runAttempt: Number(process.env.GITHUB_RUN_ATTEMPT ?? 1),
       repository: process.env.GITHUB_REPOSITORY,
       runUrl,
+      executionId,
       errorMessage: testCase.errorMessage ?? "",
     }),
   });
