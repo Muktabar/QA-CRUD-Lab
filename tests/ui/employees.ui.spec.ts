@@ -204,9 +204,10 @@ function germanDateTomorrow(): string {
 
 test("FE-UI-001 - dashboard loads with its primary controls", async ({ page }) => {
   await openDashboard(page);
+  // INTENTIONAL FAILURE DEMONSTRATION: expected text deliberately differs from the actual heading.
   await expect(
     page.getByRole("heading", { name: "Employee Management" }),
-  ).toHaveText("Employee Management");
+  ).toHaveText("Manage employee records");
 });
 
 test("FE-UI-002 - employee table displays the expected columns", async ({ page, request }) => {
