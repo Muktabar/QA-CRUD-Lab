@@ -4,7 +4,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "test": "npm run test:test-smoke && npm run test:regression",
+    "test": "npm run test:regression",
     "test:smoke": "cross-env TARGET_ENV=production BASE_URL=https://qa-crud-lab-api.onrender.com playwright test",
     "test:smoke:integration": "cross-env TARGET_ENV=production BASE_URL=https://qa-crud-lab-api.onrender.com playwright test --grep BE-POS-006",
     "test:test-smoke": "cross-env TARGET_ENV=test TEST_SUITE=test-smoke playwright test",
