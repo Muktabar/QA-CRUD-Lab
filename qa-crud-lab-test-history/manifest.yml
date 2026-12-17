@@ -8,8 +8,8 @@ modules:
       title: Test History
 
   jira:projectPage:
-    - key: workflow-execution-report
-      resource: workflow-report-resource/entry
+    - key: workflow-exec-report
+      resource: workflow-report
       render: native
       title: Workflow Execution Report
 
@@ -54,10 +54,8 @@ resources:
     path: src/frontend/test-history-resource
     entry:
       entry: jira-test-history.jsx
-  - key: workflow-report-resource
-    path: src/frontend/workflow-report-resource
-    entry:
-      entry: index.jsx
+  - key: workflow-report
+    path: src/frontend/workflow-report-resource/index.jsx
 
 app:
   runtime:
