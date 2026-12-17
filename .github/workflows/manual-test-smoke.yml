@@ -1,4 +1,3 @@
-
 name: Manual TEST Smoke
 
 on:
@@ -15,9 +14,7 @@ jobs:
   test-smoke:
     name: Run TEST Smoke Tests
     runs-on: ubuntu-latest
-
     environment: test
-
     env:
       BASE_URL: ${{ vars.BASE_URL }}
       FRONTEND_URL: https://qa-crud-lab-test.vercel.app/
@@ -62,6 +59,7 @@ jobs:
       - name: Run TEST Smoke Tests
         run: npm run test:test-smoke
         working-directory: tests
+
       - name: Upload Playwright report
         id: upload-report
         if: always()
@@ -73,7 +71,8 @@ jobs:
             tests/test-results-test-smoke/
           if-no-files-found: ignore
           retention-days: 14
-      - name: Report Playwright results to Jira
+
+      - name: Report Playwright results to Jira and Forge
         if: always()
         env:
           JIRA_BASE_URL: ${{ secrets.JIRA_BASE_URL }}
@@ -96,22 +95,3 @@ jobs:
           GITHUB_SHA: ${{ github.sha }}
         run: node scripts/report-junit-to-jira.mjs
         working-directory: tests
-
-me: Validate required configuration
-        run: |
-          test -n "$BASE_URL"
-          test -n "$DB_HOST"
-          test -n "$DB_PORT"
-          test -n "$DB_NAME"
-          test -n "$DB_USER"
-          test -n "$DB_PASSWORD"
-          test -n "$DB_SSL"
-
-      - name: Capture workflow start time
-        id: execution-start
-        run: echo "started_at=$(date -u +'%Y-%m-%dT%H:%M:%SZ')" >> "$GITHUB_OUTPUT"
-
-      - name: Run TEST Smoke Tests
-        run: npm run test:test-smoke
-        working-directory: tests
-
