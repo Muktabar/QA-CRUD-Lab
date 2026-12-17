@@ -204,10 +204,9 @@ function germanDateTomorrow(): string {
 
 test("FE-UI-001 - dashboard loads with its primary controls", async ({ page }) => {
   await openDashboard(page);
-  // INTENTIONAL FAILURE DEMONSTRATION: verify Jira receives a meaningful Expected/Received assertion.
   await expect(
     page.getByRole("heading", { name: "Employee Management" }),
-  ).toHaveText("Manage employee records");
+  ).toHaveText("Employee Management");
 });
 
 test("FE-UI-002 - employee table displays the expected columns", async ({ page, request }) => {
