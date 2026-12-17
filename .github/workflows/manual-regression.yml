@@ -52,6 +52,28 @@ jobs:
           DB_PASSWORD: ${{ secrets.DB_PASSWORD }}
           DB_SSL: ${{ secrets.DB_SSL }}
 
+      - name: Write workflow summary
+        if: always()
+        env:
+          REGRESSION_RESULT: ${{ job.status }}
+        run: |
+          {
+            echo '## Manual TEST regression'
+            echo "- Regression result: ${REGRESSION_RESULT}"
+            echo '- Production smoke and local infrastructure tests are excluded.'
+            echo '- Download the Playwright HTML report and failure evidence from this run’s artifacts.'
+          } >> "$GITHUB_STEP_SUMMARY"      - name: Upload Playwright report and failure evidence
+        id: upload-report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-manual-regression-${{ github.run_id }}
+          path: |
+            tests/playwright-report/
+            tests/test-results/
+          if-no-files-found: ignore
+          retention-days: 14
+
       - name: Report Playwright results to Jira
         if: always()
         env:
@@ -60,8 +82,10 @@ jobs:
           JIRA_API_TOKEN: ${{ secrets.JIRA_API_TOKEN }}
           FORGE_HISTORY_URL: ${{ vars.FORGE_HISTORY_URL }}
           FORGE_HISTORY_TOKEN: ${{ secrets.FORGE_HISTORY_TOKEN }}
+          PLAYWRIGHT_REPORT_URL: ${{ steps.upload-report.outputs.artifact-url }}
           JUNIT_FILE: test-results/junit.xml
           GITHUB_RUN_ID: ${{ github.run_id }}
+          GITHUB_RUN_NUMBER: ${{ github.run_number }}
           GITHUB_RUN_ATTEMPT: ${{ github.run_attempt }}
           GITHUB_REPOSITORY: ${{ github.repository }}
           WORKFLOW_TYPE: TEST_REGRESSION
@@ -74,16 +98,15 @@ jobs:
         run: node scripts/report-junit-to-jira.mjs
         working-directory: tests
 
-      - name: Upload Playwright report and failure evidence
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: playwright-manual-regression-${{ github.run_id }}
-          path: |
-            tests/playwright-report/
-            tests/test-results/
-          if-no-files-found: ignore
-          retention-days: 14
+     env:
+          BASE_URL: ${{ vars.BASE_URL }}
+          FRONTEND_URL: https://qa-crud-lab-test.vercel.app/
+          DB_HOST: ${{ secrets.DB_HOST }}
+          DB_PORT: ${{ secrets.DB_PORT }}
+          DB_NAME: ${{ secrets.DB_NAME }}
+          DB_USER: ${{ secrets.DB_USER }}
+          DB_PASSWORD: ${{ secrets.DB_PASSWORD }}
+          DB_SSL: ${{ secrets.DB_SSL }}
 
       - name: Write workflow summary
         if: always()
