@@ -1,4 +1,3 @@
-
 modules:
   jira:issueActivity:
     - key: jira-test-history
@@ -7,6 +6,12 @@ modules:
         function: resolver
       render: native
       title: Test History
+
+  jira:projectPage:
+    - key: workflow-execution-report
+      resource: workflow-report-resource/entry
+      render: native
+      title: Workflow Execution Report
 
   webtrigger:
     - key: test-history-ingest
@@ -49,6 +54,10 @@ resources:
     path: src/frontend/test-history-resource
     entry:
       entry: jira-test-history.jsx
+  - key: workflow-report-resource
+    path: src/frontend/workflow-report-resource
+    entry:
+      entry: index.jsx
 
 app:
   runtime:
