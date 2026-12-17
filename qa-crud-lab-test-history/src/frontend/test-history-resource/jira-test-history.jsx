@@ -138,7 +138,7 @@ function App() {
 
             {execution.errorMessage && (
               <Text>
-                Error: {execution.errorMessage}
+                {execution.errorMessage}
               </Text>
             )}
 
