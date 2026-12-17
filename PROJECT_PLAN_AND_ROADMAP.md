@@ -1,7 +1,7 @@
 # QA-CRUD-Lab — Project Plan, Decisions and Roadmap
 
 **Last updated:** 17 December 2026  
-**Current focus:** Workflow-level reporting and Jira project navigation.
+**Current focus:** Forge Live Readiness Report MVP.
 
 Read this document together with the root README.md. It is the continuity record for the project's history, architectural decisions, current state and next actions.
 
@@ -110,7 +110,7 @@ There are two functional suite tags. @infrastructure is a local-only marker. TES
 
 **Result:** latest result is synchronised to Jira; individual historical test runs are retained in Forge.
 
-### Phase 8 — Workflow-level execution reporting (implemented; validation in progress)
+### Phase 8 — Workflow-level execution reporting (implemented and verified)
 
 The project now records and displays workflow-level execution history in Jira, in addition to the existing per-Test-Case history.
 
@@ -137,7 +137,7 @@ The project now records and displays workflow-level execution history in Jira, i
 - TEST Regression reporting verified; run #12 displayed 89 total, 88 passed and 1 failed.
 - Dashboard grouping and GitHub run-number display verified.
 - All dropdowns were changed to start collapsed.
-- Single Test reporting is configured in the feature branch but still requires an end-to-end execution and verification.
+- Single Test reporting has also been exercised end to end; Smoke, Regression and Single Test are represented in the Workflow Execution Report.
 - Production Smoke reporting remains deferred.
 - Playwright HTML report artifact linking has been identified as a useful enhancement but is not implemented yet.
 
@@ -155,10 +155,10 @@ The Jira project-page module is registered in:
 qa-crud-lab-test-history/manifest.yml
 
 #### Next implementation direction
-1. Finish end-to-end validation of Jira-triggered TEST Single Test reporting.
-2. Add a Playwright HTML report artifact link to each workflow execution, alongside the GitHub Actions run link. Prefer linking to the run's named artifact initially; do not imply that a finite-retention GitHub artifact is permanent hosting.
-3. Review workflow reporting for failed, skipped, errored and rerun attempts, not just successful runs.
-4. Then prepare and review a PR to main after checks pass.
+1. Treat the Workflow Execution Report as the foundation for release-readiness reporting.
+2. Prioritize the Forge Live Readiness Report MVP described in Phase B below.
+3. Add a Playwright HTML report artifact link to each workflow execution as a supporting enhancement; link to the run's named artifact initially and do not imply finite-retention artifacts are permanent hosting.
+4. Review edge cases for failed, skipped, errored and rerun attempts as part of ongoing hardening.
 
 
 ## 4. Data architecture
@@ -220,26 +220,57 @@ A workflow may contain a failed test while Jira/Forge reporting succeeds. Those 
 
 ## 5. Roadmap and immediate next steps
 
-### Phase A — Complete workflow execution reporting
-1. Validate Jira-triggered TEST Single Test end to end.
-2. Confirm per-test records and parent workflow record share the same executionId.
-3. Confirm Jira latest-result fields and Test History still update correctly.
-4. Test failure and rerun-attempt behavior; reconcile parent counts against JUnit.
-5. Add a Playwright HTML report artifact link to each execution record and UI. Start with a link to the artifact associated with the GitHub run; consider persistent hosting only if long-term access is required.
-6. Keep Production Smoke workflow-level reporting deferred until TEST workflows are stable.
-7. Open a PR from feature/workflow-execution-report-navigation to main, review diff/checks, and merge only after the above validations.
+### Phase A — Workflow execution reporting (foundation)
+- Smoke, Regression and Single Test workflow reporting are implemented and have been exercised.
+- Keep Production Smoke workflow-level reporting deferred unless a concrete need emerges.
+- Add the Playwright HTML report artifact link as a supporting enhancement, not a blocker for Live Readiness.
+- Continue checking failed, skipped, errored and rerun-attempt behavior without redesigning the existing history model.
 
-### Phase B — Defect lifecycle demonstration
+### Phase B — Forge Live Readiness Report MVP (next priority)
+Build a project-level Forge report that answers: **Are we ready to release this version, and what evidence supports that decision?**
+
+The report must calculate current readiness from the latest eligible execution per in-scope Test Case while preserving the full execution history already stored in Forge.
+
+MVP scope:
+1. Define a release/version, target environment and test scope for the assessment.
+2. Identify in-scope, out-of-scope and not-yet-classified Test Cases.
+3. Show the latest eligible result per in-scope Test Case: Passed, Failed, Error, Blocked, Not Executed or Stale.
+4. Show last execution time/evidence age, test layer and criticality where available.
+5. Surface linked open Bugs and their severity/release impact where available.
+6. Link each readiness result to its underlying Test Case history and workflow/GitHub execution evidence.
+7. Provide a clear overall readiness interpretation; a critical failure must not be hidden by a high aggregate pass rate.
+
+MVP rules and boundaries:
+- Preserve every execution; Live Readiness is a current calculation, not a replacement for history or a daily archive.
+- Do not mix TEST and Production evidence without an explicit policy. The initial MVP must state which environment and workflow types qualify.
+- Define evidence freshness and eligibility rules before calculating readiness.
+- A later eligible pass may supersede an earlier failure in the current view, but the earlier failure remains visible in history.
+- Out-of-scope is not Passed; Blocked is not automatically a product defect.
+- Keep the first implementation focused on the readiness decision and evidence traceability. Defer advanced analytics, export and immutable sign-off snapshots.
+
+Implementation sequence:
+1. Confirm the minimum Jira fields/data needed for release scope, criticality and Bug relationships.
+2. Define eligibility rules for environment, workflow type, result and evidence age.
+3. Extend the existing Forge app and KVS/resolvers only where required; preserve existing Test History and Workflow Execution Report behavior.
+4. Build the Live Readiness project page and traceable links to source executions.
+5. Validate representative cases: critical failure despite high pass rate, stale pass, blocked test, out-of-scope test, and a later pass superseding an earlier failure.
+
+### Phase C — Defect lifecycle support
+1. Use Jira's existing Bug issue type rather than creating a duplicate Defect type unless the project configuration requires otherwise.
+2. Link Bugs to affected Test Cases and, where possible, the specific workflow execution/test execution evidence.
+3. Demonstrate realistic scenarios: genuine product defect, external dependency block, accepted low-risk defect/exception, and a test excluded from a particular release.
+4. Do not create a Bug automatically for every failed assertion. A failure is evidence; triage must distinguish product defects from test-script, data and environment failures.
+5. Keep severity (impact) separate from priority (urgency).
 1. Use Jira's existing Bug issue type rather than creating a duplicate Defect type unless the project configuration requires otherwise.
 2. Link Bugs to affected Test Cases and, where possible, the specific workflow execution/test execution evidence.
 3. Demonstrate realistic scenarios: genuine product defect, external dependency block, accepted low-risk defect/exception, and a test excluded from a particular release.
 4. Do not create a Bug automatically for every failed assertion. A failure is evidence; triage must distinguish product defects from test-script, data and environment failures.
 5. Keep severity (impact) separate from priority (urgency).
 
-### Phase C — Release scope and Live Readiness
-Create a project-level Live Readiness view that calculates the current state from the latest eligible execution per in-scope Test Case.
+### Phase D — Live Readiness extensions (after MVP)
+Extend the MVP with richer release scope and evidence metadata where justified.
 
-Proposed information:
+Proposed additional information:
 - Release/version and target environment/scope selection.
 - In-scope, out-of-scope and not-yet-classified Test Cases.
 - Latest result per Test Case: Passed, Failed, Error, Blocked, Not Executed or Stale.
@@ -257,7 +288,7 @@ Rules:
 - A critical failure may block release even when the overall pass rate is high.
 - Out-of-scope is not Passed; Blocked is not a product defect by default.
 
-### Phase D — Release Snapshots and QA sign-off
+### Phase E — Release Snapshots and QA sign-off
 Add a separate action to capture a point-in-time release assessment.
 
 A snapshot should preserve:
@@ -271,16 +302,25 @@ A snapshot should preserve:
 
 Snapshots are immutable evidence. New test results update Live Readiness but must not silently rewrite an already approved snapshot. Corrections should be represented by a new snapshot or an explicit amendment.
 
-### Phase E — Optional publication/integrations
+### Phase F — Optional publication/integrations
 - Confluence export or a Confluence QA summary page is optional, not a dependency.
 - Keep the reporting model independent of Confluence so projects using Jira without Confluence can still use it.
 - Consider PDF/export only after the underlying release data and sign-off model are stable.
 
 
-## 6. Deferred future ideas
+## 6. Deferred future improvements
 
-Do not start these before workflow-level reporting unless priorities change:
-- Nightly TEST Regression schedule.
+Do not start these before the Forge Live Readiness MVP is delivered unless priorities change:
+- Change-aware CI/CD deployment optimization (future improvement; not part of the Live Readiness MVP):
+  - Deploy frontend/backend only when relevant application code or configuration changes.
+  - Validate every affected component before deployment.
+  - Apply dependency-aware validation for shared API contracts, database schema/migrations and shared configuration.
+  - Run TEST Smoke after every successful TEST application deployment.
+  - Coordinate multi-component deployments so one change produces one final Smoke run after all affected deployments succeed.
+  - Test-only changes run relevant tests without deploying applications; documentation-only changes trigger neither application deployment nor application tests.
+  - Record deployment identity/commit and link the post-deployment Smoke execution through the existing Jira and Forge reporting system.
+  - Implement with GitHub Actions path/change detection plus Vercel/Render deployment controls; inspect current platform/workflow behavior before changing it.
+- Nightly TEST Smoke schedule (separate from deployment-triggered Smoke).
 - Jenkins integration to demonstrate CI-provider portability.
 - Bitbucket/GitLab integrations.
 - Parallel test execution/sharding.
@@ -325,9 +365,9 @@ Do not start these before workflow-level reporting unless priorities change:
 1. Read README.md for architecture and operating instructions.
 2. Read this roadmap for history, decisions and current work.
 3. Check GitHub's actual branch HEAD; code is source of truth if docs are stale.
-4. Current branch: feature/workflow-execution-report-navigation. Feature is not merged to main.
-5. Immediate next task: run Forge lint/deploy/install upgrade and verify project navigation.
-6. Preserve existing Test History functionality.
+4. Current priority: deliver the Forge Live Readiness Report MVP using the existing Jira/Forge execution history.
+5. Preserve existing Test History and Workflow Execution Report functionality while extending the Forge app.
+6. Treat change-aware CI/CD and deployment-triggered TEST Smoke as deferred improvements, not MVP blockers.
 7. Do not delete branches without comparing unique commits and open PRs.
-8. Continue workflow-level record model and report UI only after navigation is verified.
+8. Check actual GitHub branch/PR state before assuming documentation or implementation status.
 9. Avoid redoing completed phases or redesigning the stack without a concrete reason.
