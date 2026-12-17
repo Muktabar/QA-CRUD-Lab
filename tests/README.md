@@ -10,7 +10,7 @@ This package separates read-only Production availability checks, critical functi
 | `npm run test:smoke:integration` | Production API only | Read-only | `BE-POS-006` only; JUnit reporting validation |
 | `npm run test:test-smoke` | Approved TEST API, frontend, and database | Creates/updates/deletes isolated TEST records; E2E cases clean up in `finally` and verify persistence | `BE-POS-001`, `E2E-001`, `E2E-002`, `E2E-003` |
 | `npm run test:regression` | TEST | Functional tests may mutate isolated TEST records | All TEST functional tests, including the four TEST Smoke cases; excludes Production Smoke and infrastructure |
-| `npm test` | TEST | Runs the complete TEST functional suite once | All 93 functional TEST cases, including TEST Smoke |
+| `npm test` | TEST | Runs the complete TEST functional suite once | All 89 functional TEST cases, including TEST Smoke |
 | `npm run test:infra` | Local Docker only | Restarts the local PostgreSQL container | `BE-DB-006` (opt-in) |
 | `npm run test:all` | TEST, then local Docker | Runs the complete TEST functional set, then restarts local PostgreSQL | Equivalent to `npm test` plus `BE-DB-006` |
 
