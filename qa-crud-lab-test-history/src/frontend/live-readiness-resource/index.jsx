@@ -394,8 +394,4 @@ function App() {
   );
 }
 
-ForgeReconciler.render(
-  <React.StrictMode>
-    <App />
-  </React.StrictMode>
-);
+export default App;
