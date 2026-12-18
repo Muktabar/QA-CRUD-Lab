@@ -14,11 +14,32 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  schedule-gate:
+    name: Check nightly schedule configuration
+    runs-on: ubuntu-latest
+    outputs:
+      run: ${{ steps.gate.outputs.run }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Evaluate schedule toggle
+        id: gate
+        run: |
+          if [ "$GITHUB_EVENT_NAME" != "schedule" ]; then
+            echo "run=true" >> "$GITHUB_OUTPUT"
+            echo "Manual TEST Smoke execution is always allowed."
+            exit 0
+          fi
+
+          enabled="$(python -c 'import json; print(str(json.load(open(".github/nightly-test-smoke.json"))["enabled"]).lower())')"
+          echo "Nightly TEST Smoke enabled: $enabled"
+          echo "run=$enabled" >> "$GITHUB_OUTPUT"
+
   test-smoke:
+    needs: schedule-gate
+    if: needs.schedule-gate.outputs.run == 'true'
     name: Run TEST Smoke Tests
-    # Manual runs always work. Scheduled runs require the repository variable
-    # NIGHTLY_TEST_SMOKE_ENABLED to be set to the string "true".
-    if: github.event_name != 'schedule' || vars.NIGHTLY_TEST_SMOKE_ENABLED == 'true'
     runs-on: ubuntu-latest
     environment: test
     env:
