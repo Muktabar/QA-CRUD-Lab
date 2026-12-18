@@ -76,12 +76,10 @@ const summaryLabelStyle = xcss({ width: '112px' });
 const summaryCountStyle = xcss({ width: '28px', textAlign: 'end' });
 const summaryPercentStyle = xcss({ width: '48px', textAlign: 'end' });
 const chartContainerStyle = xcss({
-  backgroundColor: 'elevation.surface.raised',
-  borderRadius: 'radius.medium',
-  padding: 'space.100',
   width: '100%',
-  maxWidth: '420px',
+  maxWidth: '480px',
 });
+const distributionLegendItemStyle = xcss({ width: '25%' });
 const distributionPanelStyle = xcss({
   backgroundColor: 'elevation.surface.raised',
   borderRadius: 'radius.medium',
@@ -579,37 +577,37 @@ function App() {
             <Text>Latest recorded execution result per Test Case. Freshness is tracked separately.</Text>
             <Inline alignBlock="stretch" space="space.200">
               <Box xcss={distributionPanelStyle}>
-                <Stack space="space.150" alignInline="center">
-                  <Box xcss={chartContainerStyle}>
-                    <DonutChart
-                      data={executionBreakdown.map((item) => ({
-                        type: item.key,
-                        label: item.label,
-                        value: item.count,
-                      }))}
-                      colorAccessor="type"
-                      labelAccessor="label"
-                      valueAccessor="value"
-                      colorPalette={[
-                        { key: 'PASSED', value: '#22A06B' },
-                        { key: 'FAILED', value: '#C9372C' },
-                        { key: 'ERROR', value: '#E2B203' },
-                        { key: 'NOT EXECUTED', value: '#8590A2' },
-                      ]}
-                      innerRadius={62}
-                      outerRadius={100}
-                      width={300}
-                      height={250}
-                      hideMenu
-                      showBorder={false}
-                    />
-                  </Box>
-                  <Inline alignBlock="center" spread="space-around">
+                <Stack space="space.100" alignInline="center">
+                  <DonutChart
+                    data={executionBreakdown.map((item) => ({
+                      type: item.key,
+                      label: item.label,
+                      value: item.count,
+                    }))}
+                    colorAccessor="type"
+                    labelAccessor="label"
+                    valueAccessor="value"
+                    colorPalette={[
+                      { key: 'PASSED', value: '#22A06B' },
+                      { key: 'FAILED', value: '#C9372C' },
+                      { key: 'ERROR', value: '#E2B203' },
+                      { key: 'NOT EXECUTED', value: '#8590A2' },
+                    ]}
+                    innerRadius={58}
+                    outerRadius={88}
+                    width={360}
+                    height={300}
+                    hideMenu
+                    showBorder={false}
+                  />
+                  <Inline alignBlock="start" spread="space-between">
                     {executionBreakdown.map((item) => (
-                      <Stack key={item.key} space="space.050" alignInline="center">
-                        <Text weight="semibold">{item.label}</Text>
-                        <Text tabularNums>{item.count} ({item.percent}%)</Text>
-                      </Stack>
+                      <Box key={item.key} xcss={distributionLegendItemStyle}>
+                        <Stack space="space.050" alignInline="center">
+                          <Text weight="semibold">{item.label}</Text>
+                          <Text tabularNums>{item.count} ({item.percent}%)</Text>
+                        </Stack>
+                      </Box>
                     ))}
                   </Inline>
                 </Stack>
@@ -617,7 +615,10 @@ function App() {
 
               <Box xcss={exceptionsPanelStyle}>
                 <Stack space="space.150">
-                  <Pressable onClick={() => setExceptionsExpanded((expanded) => !expanded)}>
+                  <Pressable
+                    xcss={exceptionsExpanded ? expandedStatusStyle : statusRowStyle}
+                    onClick={() => setExceptionsExpanded((expanded) => !expanded)}
+                  >
                     <Inline alignBlock="center" spread="space-between">
                       <Inline alignBlock="center" space="space.100">
                         <Heading as="h3">Test Case Exceptions</Heading>
@@ -625,7 +626,7 @@ function App() {
                           {report.exceptionCount} active
                         </Lozenge>
                       </Inline>
-                      <Text color="color.text.subtle">{exceptionsExpanded ? '⌄' : '›'}</Text>
+                      <Text color="color.text.subtle">{exceptionsExpanded ? '−' : '+'}</Text>
                     </Inline>
                   </Pressable>
                   {exceptionsExpanded && (
