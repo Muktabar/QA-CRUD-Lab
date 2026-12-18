@@ -42,6 +42,29 @@ jobs:
 
           root = pathlib.Path("public-site")
           readiness = root / "readiness" / "live-readiness.html"
+          readiness_history = root / "readiness" / "history"
+          historical_readiness_reports = sorted(
+              (path for path in readiness_history.glob("*.html") if path.name != "index.html"),
+              key=lambda path: path.name,
+              reverse=True
+          ) if readiness_history.exists() else []
+          history_links = "".join(
+              '<li><a href="/QA-CRUD-Lab/readiness/history/' + html.escape(path.name, quote=True) +
+              '">' + html.escape(path.stem) + '</a></li>'
+              for path in historical_readiness_reports
+          )
+          history_document = """<!doctype html>
+          <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+          <title>Live Readiness Report History</title>
+          <style>body{font:16px/1.5 system-ui,sans-serif;max-width:900px;margin:48px auto;padding:0 20px;color:#172033}
+          li{margin:10px 0}a{color:#2867c7}</style></head><body>
+          <h1>Live Readiness Report History</h1>
+          <p>Each report is a preserved publication and is not changed by later report generations.</p>
+          <p><a href="/QA-CRUD-Lab/readiness/live-readiness.html">Open latest Live Readiness report</a></p>
+          <ul>""" + history_links + """</ul></body></html>"""
+          readiness_history.mkdir(parents=True, exist_ok=True)
+          (readiness_history / "index.html").write_text(history_document, encoding="utf-8")
+
           reports = sorted(
               (root / "reports").iterdir(),
               key=lambda path: path.name,
@@ -56,13 +79,16 @@ jobs:
               '<p><a href="/QA-CRUD-Lab/readiness/live-readiness.html">Open latest Live Readiness HTML report</a></p>'
               if readiness.exists() else '<p>No Live Readiness report has been published yet.</p>'
           )
+          readiness_history_link = (
+              '<p><a href="/QA-CRUD-Lab/readiness/history/">Browse previous Live Readiness reports</a></p>'
+          )
           document = """<!doctype html>
           <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
           <title>QA-CRUD-Lab Reports</title>
           <style>body{font:16px/1.5 system-ui,sans-serif;max-width:900px;margin:48px auto;padding:0 20px;color:#172033}
           section{background:#fff;border:1px solid #e2e7ef;border-radius:12px;padding:22px;margin:18px 0}
           a{color:#2867c7}</style></head><body><h1>QA-CRUD-Lab Reports</h1>
-          <section><h2>Live Readiness</h2>""" + readiness_link + """</section>
+          <section><h2>Live Readiness</h2>""" + readiness_link + readiness_history_link + """</section>
           <section><h2>Playwright execution reports</h2><ul>""" + report_links + """</ul></section>
           </body></html>"""
           (root / "index.html").write_text(document, encoding="utf-8")
