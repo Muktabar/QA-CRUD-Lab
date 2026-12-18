@@ -1,4 +1,4 @@
-name: Jira — Run Single Test Case
+name: 01 · TESTING — Jira Single Test Case
 
 on:
   workflow_dispatch:
