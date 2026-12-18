@@ -1,0 +1,110 @@
+name: Nightly TEST Smoke Configuration
+
+on:
+  workflow_dispatch:
+    inputs:
+      action:
+        description: What would you like to change?
+        required: true
+        type: choice
+        options:
+          - Enable nightly TEST Smoke
+          - Disable nightly TEST Smoke
+          - Update cron schedule only
+      cron_expression:
+        description: 'Cron expression (UTC), e.g. 0 2 * * * or 0 2 * * 1-5'
+        required: false
+        default: '0 2 * * *'
+        type: string
+
+permissions:
+  actions: write
+  contents: write
+
+jobs:
+  configure:
+    name: Apply nightly TEST Smoke configuration
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout default branch
+        uses: actions/checkout@v4
+        with:
+          ref: main
+
+      - name: Configure schedule
+        if: inputs.action == 'Update cron schedule only'
+        env:
+          CRON_EXPRESSION: ${{ inputs.cron_expression }}
+        run: |
+          python -m pip install --disable-pip-version-check croniter
+          python - <<'PY'
+          import os
+          import re
+          from croniter import croniter
+
+          expression = os.environ["CRON_EXPRESSION"].strip()
+          if not expression or not croniter.is_valid(expression):
+              raise SystemExit(
+                  f"Invalid cron expression: {expression!r}. "
+                  "Use a valid five-field cron expression."
+              )
+
+          path = ".github/workflows/manual-test-smoke.yml"
+          with open(path, encoding="utf-8") as file:
+              content = file.read()
+
+          updated, count = re.subn(
+              r"(?m)^(\s*- cron: )[\"']?[^\"'\n]+[\"']?\s*$",
+              lambda match: f"{match.group(1)}'{expression}'",
+              content,
+              count=1,
+          )
+          if count != 1:
+              raise SystemExit(
+                  f"Expected exactly one schedule cron entry in {path}; found {count}."
+              )
+
+          with open(path, "w", encoding="utf-8", newline="\n") as file:
+              file.write(updated)
+
+          print(f"Validated and configured cron schedule: {expression} (UTC)")
+          PY
+
+      - name: Commit and push schedule change
+        if: inputs.action == 'Update cron schedule only'
+        run: |
+          if git diff --quiet -- .github/workflows/manual-test-smoke.yml; then
+            echo "The requested cron schedule is already configured. No commit needed."
+            exit 0
+          fi
+
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add .github/workflows/manual-test-smoke.yml
+          git commit -m "chore: update nightly TEST Smoke schedule"
+          git push origin HEAD:main
+
+      - name: Enable nightly TEST Smoke
+        if: inputs.action == 'Enable nightly TEST Smoke'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh variable set NIGHTLY_TEST_SMOKE_ENABLED --body "true" --repo "$GITHUB_REPOSITORY"
+
+      - name: Disable nightly TEST Smoke
+        if: inputs.action == 'Disable nightly TEST Smoke'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh variable set NIGHTLY_TEST_SMOKE_ENABLED --body "false" --repo "$GITHUB_REPOSITORY"
+
+      - name: Show applied configuration
+        run: |
+          {
+            echo "## Nightly TEST Smoke configuration"
+            echo ""
+            echo "- Requested action: **${{ inputs.action }}**"
+            if [ "${{ inputs.action }}" = "Update cron schedule only" ]; then
+              echo "- Cron expression: `\${{ inputs.cron_expression }}` (UTC)"
+            fi
+            echo ""
+            echo "The schedule is evaluated by GitHub Actions in UTC. Scheduled runs may take some time to reflect a newly committed cron expression."
+          } >> "$GITHUB_STEP_SUMMARY"
