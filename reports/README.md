@@ -20,7 +20,7 @@ Prepare a JSON input file containing the same Jira issue and workflow evidence o
 }
 ```
 
-The empty arrays above are placeholders; replace them with actual Jira issue objects, eligible workflow execution records, and exception records. Do not use the example as real release evidence.
+The empty arrays above are placeholders; replace `issues` with actual Jira issue objects and `workflowRecords` / `exceptions` with actual records. `issues` must contain at least one eligible Test Case; the CLI refuses to produce an empty readiness report. `workflowRecords` may be empty only when no eligible execution exists (those Test Cases will be NOT EXECUTED). `generatedAt` is optional and defaults to the current time. Do not use the example as real release evidence.
 
 From the repository root:
 
