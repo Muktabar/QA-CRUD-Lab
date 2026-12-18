@@ -654,7 +654,7 @@ function App() {
                               )) : <Text color="color.text.subtle">No linked open defects</Text>}
                               <Inline alignBlock="center" spread="space-between">
                                 <Text color="color.text.subtle">Added {formatDate(exception?.createdAt)} · {exception?.createdBy || 'Unknown user'}</Text>
-                                <Button appearance="subtle" onClick={() => removeException(row.key)}>Remove exception</Button>
+                                <Button appearance="danger" onClick={() => removeException(row.key)}>Remove exception</Button>
                               </Inline>
                             </Stack>
                           </Box>
@@ -697,12 +697,20 @@ function App() {
                             }}>Cancel</Button>
                           </Inline>
                         </Stack>
-                      ) : (
-                        <Button appearance="primary" onClick={() => setShowExceptionForm(true)}>
-                          + Add Exception
-                        </Button>
                       )}
                     </Stack>
+                  )}
+                  {(!exceptionsExpanded || !showExceptionForm) && (
+                    <Button
+                      appearance="primary"
+                      onClick={() => {
+                        setExceptionsExpanded(true);
+                        setShowExceptionForm(true);
+                        setExceptionError('');
+                      }}
+                    >
+                      + Add Exception
+                    </Button>
                   )}
                 </Stack>
               </Box>
