@@ -665,9 +665,12 @@ function App() {
                           label: (row.testId || row.key) + ' — ' + row.summary,
                           value: row.key,
                         }))}
-                        value={report.rows
-                          .filter((row) => row.key === selectedExceptionIssueKey)
-                          .map((row) => ({ label: (row.testId || row.key) + ' — ' + row.summary, value: row.key })[0] ?? null}
+                        value={(() => {
+                          const selectedRow = report.rows.find((row) => row.key === selectedExceptionIssueKey);
+                          return selectedRow
+                            ? { label: (selectedRow.testId || selectedRow.key) + ' — ' + selectedRow.summary, value: selectedRow.key }
+                            : null;
+                        })()}
                         onChange={(option) => setSelectedExceptionIssueKey(option?.value ?? '')}
                       />
                       <Textfield
