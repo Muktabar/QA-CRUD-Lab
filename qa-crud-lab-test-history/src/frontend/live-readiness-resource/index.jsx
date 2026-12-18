@@ -578,49 +578,38 @@ function App() {
             <Text>Latest recorded execution result per Test Case. Freshness is tracked separately.</Text>
             <Inline alignBlock="stretch" space="space.200">
               <Box xcss={distributionPanelStyle}>
-                <Stack space="space.150">
-                  <Inline alignBlock="center" spread="space-around" space="space.200">
-                    <Box xcss={chartContainerStyle}>
-                      <DonutChart
-                        data={executionBreakdown.map((item) => ({
-                          type: item.key,
-                          label: item.label,
-                          value: item.count,
-                        }))}
-                        colorAccessor="type"
-                        labelAccessor="label"
-                        valueAccessor="value"
-                        colorPalette={[
-                          { key: 'PASSED', value: '#22A06B' },
-                          { key: 'FAILED', value: '#C9372C' },
-                          { key: 'ERROR', value: '#E2B203' },
-                          { key: 'NOT EXECUTED', value: '#8590A2' },
-                        ]}
-                        innerRadius={62}
-                        outerRadius={100}
-                        width={300}
-                        height={250}
-                        hideMenu
-                        showBorder={false}
-                      />
-                    </Box>
-                    <Stack space="space.200">
-                      {executionBreakdown.map((item) => (
-                        <Inline key={item.key} alignBlock="center" spread="space-between">
-                          <Box xcss={summaryLabelStyle}>
-                            <Text weight="semibold">{item.label}</Text>
-                          </Box>
-                          <Inline alignBlock="center" space="space.100">
-                            <Box xcss={summaryCountStyle}>
-                              <Text weight="semibold" tabularNums>{item.count}</Text>
-                            </Box>
-                            <Box xcss={summaryPercentStyle}>
-                              <Text color="color.text.subtle" tabularNums>({item.percent}%)</Text>
-                            </Box>
-                          </Inline>
-                        </Inline>
-                      ))}
-                    </Stack>
+                <Stack space="space.150" alignInline="center">
+                  <Box xcss={chartContainerStyle}>
+                    <DonutChart
+                      data={executionBreakdown.map((item) => ({
+                        type: item.key,
+                        label: item.label,
+                        value: item.count,
+                      }))}
+                      colorAccessor="type"
+                      labelAccessor="label"
+                      valueAccessor="value"
+                      colorPalette={[
+                        { key: 'PASSED', value: '#22A06B' },
+                        { key: 'FAILED', value: '#C9372C' },
+                        { key: 'ERROR', value: '#E2B203' },
+                        { key: 'NOT EXECUTED', value: '#8590A2' },
+                      ]}
+                      innerRadius={62}
+                      outerRadius={100}
+                      width={300}
+                      height={250}
+                      hideMenu
+                      showBorder={false}
+                    />
+                  </Box>
+                  <Inline alignBlock="center" spread="space-around">
+                    {executionBreakdown.map((item) => (
+                      <Stack key={item.key} space="space.050" alignInline="center">
+                        <Text weight="semibold">{item.label}</Text>
+                        <Text tabularNums>{item.count} ({item.percent}%)</Text>
+                      </Stack>
+                    ))}
                   </Inline>
                 </Stack>
               </Box>
