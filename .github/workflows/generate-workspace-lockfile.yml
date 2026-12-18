@@ -28,58 +28,77 @@ jobs:
         with:
           node-version: '22.20.0'
 
-      - name: Show tool versions
+      - name: Pin npm version used by the project
         run: |
+          npm install --global npm@11.20.0
           node --version
           npm --version
 
       - name: Generate root workspace lockfile
         run: npm install --package-lock-only --ignore-scripts --include=optional --no-audit --no-fund
 
-      - name: Validate workspace and cross-platform optional packages
+      - name: Validate workspace and preserve existing dependency versions
         run: |
           node <<'NODE'
           const fs = require('node:fs');
           const lock = JSON.parse(fs.readFileSync('package-lock.json', 'utf8'));
-          const packages = lock.packages || {};
-          const expectedWorkspaces = [
+          const rootPackages = lock.packages || {};
+          const workspaces = [
             'frontend',
             'backend',
             'tests',
             'qa-crud-lab-test-history',
           ];
 
-          const declared = packages['']?.workspaces || [];
-          for (const workspace of expectedWorkspaces) {
-            if (!declared.includes(workspace) || !packages[workspace]) {
+          for (const workspace of workspaces) {
+            if (!(lock.packages['']?.workspaces || []).includes(workspace) || !rootPackages[workspace]) {
               throw new Error(`Workspace missing from root lockfile: ${workspace}`);
             }
           }
 
-          const required = [
-            ['frontend/node_modules/@esbuild/linux-x64', '0.27.0'],
-            ['frontend/node_modules/@esbuild/win32-x64', '0.27.0'],
-            ['backend/node_modules/@esbuild/linux-x64', '0.28.2'],
-            ['backend/node_modules/@esbuild/win32-x64', '0.28.2'],
-            ['frontend/node_modules/@rolldown/binding-linux-x64-gnu', '1.4.0'],
-            ['frontend/node_modules/@rolldown/binding-win32-x64-msvc', '1.4.0'],
-            ['frontend/node_modules/lightningcss-linux-x64-gnu', '1.33.0'],
-            ['frontend/node_modules/lightningcss-win32-x64-msvc', '1.33.0'],
-          ];
-
-          for (const [path, version] of required) {
-            const entry = packages[path];
-            if (!entry) throw new Error(`Missing cross-platform package record: ${path}`);
-            if (entry.version !== version) {
-              throw new Error(`Unexpected version for ${path}: ${entry.version}; expected ${version}`);
+          function packageRecords(packages) {
+            const records = new Set();
+            for (const [path, entry] of Object.entries(packages)) {
+              const match = path.match(/(?:^|\/)node_modules\/(.+)$/);
+              if (match && entry.version) records.add(`${match[1]}@${entry.version}`);
             }
-            if (!entry.resolved || !entry.integrity) {
-              throw new Error(`Missing resolved URL or integrity metadata: ${path}`);
-            }
-            console.log(`OK ${path}@${entry.version}`);
+            return records;
           }
 
-          console.log(`Validated ${expectedWorkspaces.length} workspaces and ${required.length} cross-platform optional package records.`);
+          const oldRecords = new Set();
+          for (const dir of workspaces) {
+            const oldLock = JSON.parse(fs.readFileSync(`${dir}/package-lock.json`, 'utf8'));
+            for (const record of packageRecords(oldLock.packages || {})) oldRecords.add(record);
+          }
+
+          const newRecords = packageRecords(rootPackages);
+          const missing = [...oldRecords].filter(record => !newRecords.has(record)).sort();
+          const unexpected = [...newRecords].filter(record => !oldRecords.has(record)).sort();
+
+          if (missing.length || unexpected.length) {
+            console.error('Dependency-version comparison failed.');
+            if (missing.length) console.error('Missing previously locked versions:\n' + missing.join('\n'));
+            if (unexpected.length) console.error('New/unexpected versions:\n' + unexpected.join('\n'));
+            process.exit(1);
+          }
+
+          const required = [
+            '@esbuild/linux-x64@0.27.0',
+            '@esbuild/win32-x64@0.27.0',
+            '@esbuild/linux-x64@0.28.2',
+            '@esbuild/win32-x64@0.28.2',
+            '@rolldown/binding-linux-x64-gnu@1.4.0',
+            '@rolldown/binding-win32-x64-msvc@1.4.0',
+            'lightningcss-linux-x64-gnu@1.33.0',
+            'lightningcss-win32-x64-msvc@1.33.0',
+          ];
+
+          for (const record of required) {
+            if (!newRecords.has(record)) throw new Error(`Missing cross-platform package record: ${record}`);
+            console.log(`OK ${record}`);
+          }
+
+          console.log(`Validated ${workspaces.length} workspaces; preserved all ${oldRecords.size} previously locked package/version records with no new versions.`);
           NODE
 
       - name: Ensure existing workspace lockfiles were not changed
