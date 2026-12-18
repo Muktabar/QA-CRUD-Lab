@@ -150,6 +150,7 @@ function App() {
   const [expandedStatus, setExpandedStatus] = useState('');
   const [publishingReadinessReport, setPublishingReadinessReport] = useState(false);
   const [publishedReadinessUrl, setPublishedReadinessUrl] = useState('');
+  const [publishedReadinessHistoryUrl, setPublishedReadinessHistoryUrl] = useState('');
   const [publishReadinessError, setPublishReadinessError] = useState('');
   const [releaseName, setReleaseName] = useState('');
   const [releaseSnapshots, setReleaseSnapshots] = useState([]);
@@ -262,6 +263,7 @@ function App() {
       const result = await invoke('publishLiveReadinessReport', { html });
       if (!result?.url) throw new Error('The publishing service did not return a report URL.');
       setPublishedReadinessUrl(result.url);
+      setPublishedReadinessHistoryUrl(result.historyUrl || '');
     } catch (err) {
       console.error('Failed to publish Live Readiness HTML report:', err);
       setPublishReadinessError(err?.message || 'Unable to publish the Readiness HTML report.');
@@ -712,7 +714,8 @@ function App() {
               <Button appearance="primary" onClick={publishReadinessReport} isDisabled={publishingReadinessReport || refreshing}>
                 {publishingReadinessReport ? 'Publishing report...' : 'Generate Readiness HTML Report'}
               </Button>
-              {publishedReadinessUrl && <Link href={publishedReadinessUrl} openNewTab>Open Readiness HTML Report</Link>}
+              {publishedReadinessUrl && <Link href={publishedReadinessUrl} openNewTab>Open Latest Readiness Report</Link>}
+              {publishedReadinessHistoryUrl && <Link href={publishedReadinessHistoryUrl} openNewTab>Readiness Report History</Link>}
             </Inline>
             {publishReadinessError && <SectionMessage appearance="error"><Text>{publishReadinessError}</Text></SectionMessage>}
             <Text color="color.text.subtle">The published report is publicly accessible through this repository's GitHub Pages site.</Text>
