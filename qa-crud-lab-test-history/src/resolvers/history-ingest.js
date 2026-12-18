@@ -168,9 +168,26 @@ function validateWorkflowRecord(record) {
     if (typeof record.reportUrl !== 'string' || record.reportUrl.length > 500) return false;
     try {
       const reportUrl = new URL(record.reportUrl);
-      if (reportUrl.protocol !== 'https:' || reportUrl.hostname !== 'github.com' ||
-          !reportUrl.pathname.startsWith(`/${record.repository}/actions/runs/${record.runId}/artifacts/`) ||
-          !/\d+$/.test(reportUrl.pathname)) return false;
+      const isGitHubArtifactUrl =
+        reportUrl.protocol === 'https:' &&
+        reportUrl.hostname === 'github.com' &&
+        reportUrl.pathname.startsWith(
+          `/${record.repository}/actions/runs/${record.runId}/artifacts/`
+        ) &&
+        /\\d+$/.test(reportUrl.pathname);
+
+      // Accept the repository's published Playwright HTML report on GitHub Pages.
+      // Keep the legacy Actions artifact URL valid for older workflow runs.
+      const [owner, repositoryName] = record.repository.split('/');
+      const pagesHost = owner.toLowerCase() + '.github.io';
+      const pagesPath =
+        `/${repositoryName}/reports/${record.runId}/index.html`;
+      const isGitHubPagesReportUrl =
+        reportUrl.protocol === 'https:' &&
+        reportUrl.hostname === pagesHost &&
+        reportUrl.pathname === pagesPath;
+
+      if (!isGitHubArtifactUrl && !isGitHubPagesReportUrl) return false;
     } catch { return false; }
   }
   for (const field of ['startedAt', 'finishedAt']) {
