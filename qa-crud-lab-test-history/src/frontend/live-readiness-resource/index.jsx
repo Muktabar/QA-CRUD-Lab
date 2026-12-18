@@ -111,7 +111,7 @@ function getStatusAppearance(status) {
 function getPublishedReportUrl(workflow) {
   const [owner, repository] = (workflow?.repository ?? '').split('/');
   const runId = String(workflow?.runId ?? '');
-  if (!owner || !repository || !/^\\d+$/.test(runId)) return '';
+  if (!owner || !repository || !runId || [...runId].some((char) => char < '0' || char > '9')) return '';
   return `https://${owner.toLowerCase()}.github.io/${repository}/reports/${runId}/index.html`;
 }
 
