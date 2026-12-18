@@ -2,6 +2,9 @@ name: 01 · TESTING — TEST Smoke
 
 on:
   workflow_dispatch:
+  schedule:
+    # GitHub Actions schedules use UTC. Default: 02:00 UTC every night.
+    - cron: '0 2 * * *'
 
 permissions:
   contents: read
@@ -13,6 +16,9 @@ concurrency:
 jobs:
   test-smoke:
     name: Run TEST Smoke Tests
+    # Manual runs always work. Scheduled runs require the repository variable
+    # NIGHTLY_TEST_SMOKE_ENABLED to be set to the string "true".
+    if: github.event_name != 'schedule' || vars.NIGHTLY_TEST_SMOKE_ENABLED == 'true'
     runs-on: ubuntu-latest
     environment: test
     env:
