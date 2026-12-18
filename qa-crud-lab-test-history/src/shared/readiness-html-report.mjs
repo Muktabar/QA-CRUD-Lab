@@ -72,7 +72,8 @@ export function generateReadinessHtmlReport(report, options = {}) {
       ...(row.bugs || []).map((bug) => bug.key),
     ].join(' ');
     return '<tr data-search="' + escapeHtml(searchText.toLowerCase()) + '" data-layer="' + escapeHtml(row.layer || 'Unknown') +
-      '" data-status="' + escapeHtml(status) + '" data-freshness="' + freshness + '"><td>' +
+      '" data-status="' + escapeHtml(status) + '" data-freshness="' + freshness + '" data-executed="' +
+      escapeHtml(row.executedAt || '') + '" data-bug-count="' + (row.bugs || []).length + '"><td>' +
       stories + '</td><td>' + link(row.jiraUrl, row.testId || row.key) + '<br><span class="muted">' + escapeHtml(row.summary) +
       '</span></td><td>' + escapeHtml(row.layer || 'Unknown') + '</td><td><span class="pill ' +
       (row.stale ? 'amber' : status === 'PASSED' ? 'green' : status === 'FAILED' || status === 'ERROR' ? 'red' : 'grey') +
@@ -108,7 +109,7 @@ h1{font-size:30px;line-height:1.15;letter-spacing:-.03em;margin:28px 0 6px}h2{fo
 .distribution{display:flex;align-items:center;gap:25px;min-height:160px}.donut{width:142px;height:142px;border-radius:50%;flex:none;background:conic-gradient(${gradient});display:grid;place-items:center}
 .hole{width:94px;height:94px;border-radius:50%;background:#fff;display:grid;place-content:center;text-align:center}.hole b{font-size:27px;line-height:1.1}.hole span{font-size:11px;color:var(--muted)}
 .legend{display:grid;gap:8px;font-size:12px;color:var(--muted)}.legend span{display:flex;align-items:center;gap:8px}.dot{width:9px;height:9px;border-radius:50%}
-table{width:100%;border-collapse:collapse;min-width:650px;font-size:12px}th,td{text-align:left;vertical-align:top;padding:10px;border-bottom:1px solid var(--line)}th{background:#f8f9fb;color:var(--muted);font-weight:700}
+table{width:100%;border-collapse:collapse;min-width:650px;font-size:12px}th,td{text-align:left;vertical-align:top;padding:10px;border-bottom:1px solid var(--line)}th{background:#f8f9fb;color:var(--muted);font-weight:700}.sort-button{border:0;background:transparent;color:inherit;font:inherit;font-weight:700;padding:0;cursor:pointer;text-align:left}.sort-button:hover{color:var(--blue)}.sort-button[aria-sort="ascending"]::after{content:" ↑"}.sort-button[aria-sort="descending"]::after{content:" ↓"}
 .table-wrap{overflow-x:auto}.evidence-filters{display:grid;grid-template-columns:minmax(220px,2fr) repeat(3,minmax(135px,1fr)) auto;gap:10px;align-items:end;margin-bottom:14px}
 .filter-field{display:grid;gap:5px;color:var(--muted);font-size:11px;font-weight:700}.filter-field input,.filter-field select{width:100%;min-width:0;height:38px;padding:0 10px;border:1px solid var(--line);border-radius:7px;background:#fff;color:var(--ink);font:inherit;font-size:12px}
 .reset-filters{height:38px;padding:0 12px;border:1px solid var(--line);border-radius:7px;background:#fff;color:var(--blue);font:inherit;font-size:12px;font-weight:700;cursor:pointer}.reset-filters:hover{background:#f5f8ff}
@@ -148,7 +149,7 @@ ${exceptionDetails || '<tr><td colspan="4">No active exceptions.</td></tr>'}</tb
 <button class="reset-filters" id="evidence-reset" type="button">Reset filters</button>
 </div>
 <p class="filter-summary" id="evidence-count" aria-live="polite">${report.rows.length} of ${report.rows.length} Test Cases shown</p>
-<div class="table-wrap"><table><thead><tr><th>User Stories</th><th>Test Case</th><th>Layer</th><th>Latest result</th><th>Executed</th><th>Open Bugs</th></tr></thead><tbody id="evidence-body">
+<div class="table-wrap"><table><thead><tr><th><button class="sort-button" type="button" data-sort-column="0">User Stories</button></th><th><button class="sort-button" type="button" data-sort-column="1">Test Case</button></th><th><button class="sort-button" type="button" data-sort-column="2">Layer</button></th><th><button class="sort-button" type="button" data-sort-column="3">Latest result</button></th><th><button class="sort-button" type="button" data-sort-column="4">Executed</button></th><th><button class="sort-button" type="button" data-sort-column="5">Open Bugs</button></th></tr></thead><tbody id="evidence-body">
 ${evidenceRows || '<tr><td colspan="6">No in-scope Test Cases.</td></tr>'}
 <tr id="evidence-no-results" class="no-results" hidden><td colspan="6">No Test Cases match the selected filters.</td></tr></tbody></table></div></div></section>
 <section class="section"><h2>Scope and methodology</h2><div class="panel"><ul>
@@ -167,7 +168,36 @@ ${evidenceRows || '<tr><td colspan="6">No in-scope Test Cases.</td></tr>'}
   const reset = document.getElementById('evidence-reset');
   const count = document.getElementById('evidence-count');
   const noResults = document.getElementById('evidence-no-results');
-  const rows = [...document.querySelectorAll('#evidence-body tr[data-search]')];
+  const body = document.getElementById('evidence-body');
+  const rows = [...body.querySelectorAll('tr[data-search]')];
+  let sortColumn = -1;
+  let sortDirection = 'ascending';
+  const sortButtons = [...document.querySelectorAll('[data-sort-column]')];
+  sortButtons.forEach((button) => button.addEventListener('click', () => {
+    const column = Number(button.dataset.sortColumn);
+    sortDirection = sortColumn === column && sortDirection === 'ascending' ? 'descending' : 'ascending';
+    sortColumn = column;
+    sortButtons.forEach((item) => item.removeAttribute('aria-sort'));
+    button.setAttribute('aria-sort', sortDirection);
+    rows.sort((a, b) => {
+      let left;
+      let right;
+      if (column === 4) {
+        left = Date.parse(a.dataset.executed || '') || 0;
+        right = Date.parse(b.dataset.executed || '') || 0;
+      } else if (column === 5) {
+        left = Number(a.dataset.bugCount || 0);
+        right = Number(b.dataset.bugCount || 0);
+      } else {
+        left = a.cells[column].textContent.trim().toLocaleLowerCase();
+        right = b.cells[column].textContent.trim().toLocaleLowerCase();
+      }
+      const comparison = typeof left === 'number' && typeof right === 'number'
+        ? left - right : String(left).localeCompare(String(right));
+      return sortDirection === 'ascending' ? comparison : -comparison;
+    });
+    rows.forEach((row) => body.insertBefore(row, noResults));
+  }));
   const applyFilters = () => {
     const query = search.value.trim().toLocaleLowerCase();
     let visible = 0;
