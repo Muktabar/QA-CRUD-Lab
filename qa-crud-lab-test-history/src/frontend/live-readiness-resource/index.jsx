@@ -824,6 +824,19 @@ function App() {
                         ],
                       }))}
                   />
+
+                  {selectedSnapshot.exceptions?.length > 0 && (
+                    <Stack space="space.100">
+                      <Heading as="h4">Captured exceptions</Heading>
+                      {selectedSnapshot.exceptions.map((item) => (
+                        <Box key={item.issueKey} xcss={exceptionItemStyle}>
+                          <Text weight="semibold">{item.issueKey}</Text>
+                          <Text>{item.reason}</Text>
+                          <Text color="color.text.subtle">Added {formatDate(item.createdAt)} · {item.createdBy || 'Unknown user'}</Text>
+                        </Box>
+                      ))}
+                    </Stack>
+                  )}
                   <Text color="color.text.subtle">Snapshot ID: {selectedSnapshot.id}</Text>
                 </Stack>
               </Box>
