@@ -71,6 +71,9 @@ const expandedStatusStyle = xcss({
   padding: 'space.150',
   boxShadow: 'elevation.shadow.raised',
 });
+const summaryLabelStyle = xcss({ width: '112px' });
+const summaryCountStyle = xcss({ width: '28px', textAlign: 'end' });
+const summaryPercentStyle = xcss({ width: '48px', textAlign: 'end' });
 const chartContainerStyle = xcss({
   backgroundColor: 'elevation.surface.raised',
   borderRadius: 'radius.medium',
@@ -524,12 +527,20 @@ function App() {
                   showBorder={false}
                 />
               </Box>
-              <Stack space="space.150">
+              <Stack space="space.200">
                 {executionBreakdown.map((item) => (
-                  <Inline key={item.key} alignBlock="center" space="space.100">
-                    <Text weight="semibold">{item.label}</Text>
-                    <Text weight="semibold">{item.count}</Text>
-                    <Text color="color.text.subtle">({item.percent}%)</Text>
+                  <Inline key={item.key} alignBlock="center" spread="space-between">
+                    <Box xcss={summaryLabelStyle}>
+                      <Text weight="semibold">{item.label}</Text>
+                    </Box>
+                    <Inline alignBlock="center" space="space.100">
+                      <Box xcss={summaryCountStyle}>
+                        <Text weight="semibold" tabularNums>{item.count}</Text>
+                      </Box>
+                      <Box xcss={summaryPercentStyle}>
+                        <Text color="color.text.subtle" tabularNums>({item.percent}%)</Text>
+                      </Box>
+                    </Inline>
                   </Inline>
                 ))}
               </Stack>
