@@ -2,7 +2,21 @@
 
 This report is rendered from the shared readiness model used by the Jira Live Readiness dashboard.
 
-## Generate a report
+## Publish from Jira Live Readiness
+
+The primary publishing path is the **Generate Readiness HTML Report** action in the Jira QACR Live Readiness dashboard. It renders the dashboard's current `calculateReadinessReport()` result and sends the HTML to a Forge resolver. The resolver stores the report at `readiness/live-readiness.html` on the `playwright-report-archive` branch and dispatches the GitHub Pages deployment workflow.
+
+The published URL is:
+
+`https://muktabar.github.io/QA-CRUD-Lab/readiness/live-readiness.html`
+
+The report is public because the repository's GitHub Pages site is public. Review Jira summaries, exception reasons and linked defect details before publishing.
+
+Forge requires the encrypted environment variable `READINESS_GITHUB_TOKEN`. Use a fine-grained GitHub token scoped to this repository with **Contents: Read and write** and **Actions: Read and write** permissions. Never commit the token or expose it in frontend code.
+
+The Playwright Pages workflow also restores the archived `readiness/` folder during later deployments so publishing a new Playwright report does not remove the readiness report.
+
+## Optional offline generation
 
 Prepare a JSON input file containing the same Jira issue and workflow evidence objects accepted by `calculateReadinessReport()`:
 
