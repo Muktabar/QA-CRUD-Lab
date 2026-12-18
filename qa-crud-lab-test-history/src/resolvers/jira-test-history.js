@@ -170,6 +170,7 @@ resolver.define('getLiveReadinessExecutions', async (req) => {
 const RELEASE_SNAPSHOT_PREFIX = 'release-snapshot#QACR#';
 const MAX_SNAPSHOT_BYTES = 220 * 1024;
 const MAX_SNAPSHOT_ROWS = 2000;
+const SNAPSHOT_MAX_TIMESTAMP = 9999999999999;
 
 function boundedString(value, maxLength = 500) {
   return typeof value === 'string' ? value.slice(0, maxLength) : '';
@@ -227,7 +228,8 @@ resolver.define('createReleaseSnapshot', async (req) => {
   }
 
   const createdAt = new Date().toISOString();
-  const id = RELEASE_SNAPSHOT_PREFIX + Date.now() + '#' + randomUUID();
+  const reverseTimestamp = String(SNAPSHOT_MAX_TIMESTAMP - Date.now()).padStart(13, '0');
+  const id = RELEASE_SNAPSHOT_PREFIX + reverseTimestamp + '#' + randomUUID();
   const snapshot = {
     id,
     schemaVersion: 1,
@@ -309,7 +311,7 @@ resolver.define('getReleaseSnapshot', async (req) => {
 
   const id = String(req.payload?.id ?? '');
   if (!id.startsWith(RELEASE_SNAPSHOT_PREFIX) ||
-      !/^release-snapshot#QACR#\d+#[0-9a-f-]{36}$/i.test(id)) {
+      !/^release-snapshot#QACR#\d{13}#[0-9a-f-]{36}$/i.test(id)) {
     throw new Error('Invalid Release Snapshot identifier.');
   }
 
