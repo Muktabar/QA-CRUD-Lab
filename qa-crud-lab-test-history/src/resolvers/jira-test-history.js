@@ -98,7 +98,7 @@ resolver.define('addLiveReadinessException', async (req) => {
   const issueKey = String(req.payload?.issueKey ?? '').trim().toUpperCase();
   const reason = String(req.payload?.reason ?? '').trim();
 
-  if (!/^QACR-\\d+$/.test(issueKey)) {
+  if (!/^QACR-\d+$/.test(issueKey)) {
     throw new Error('Select a valid QACR Test Case.');
   }
   if (reason.length < 5 || reason.length > 1000) {
@@ -130,7 +130,7 @@ resolver.define('removeLiveReadinessException', async (req) => {
   }
 
   const issueKey = String(req.payload?.issueKey ?? '').trim().toUpperCase();
-  if (!/^QACR-\\d+$/.test(issueKey)) {
+  if (!/^QACR-\d+$/.test(issueKey)) {
     throw new Error('Invalid Test Case key.');
   }
 
