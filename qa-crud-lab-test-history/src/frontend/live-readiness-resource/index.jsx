@@ -12,6 +12,7 @@ import ForgeReconciler, {
   Spinner,
   Stack,
   Text,
+  Textfield,
   useProductContext,
 } from '@forge/react';
 
@@ -127,6 +128,8 @@ function App() {
   const [error, setError] = useState('');
   const [generatedAt, setGeneratedAt] = useState(null);
   const [truncated, setTruncated] = useState(false);
+  const [searchTerm, setSearchTerm] = useState('');
+  const [activeFilter, setActiveFilter] = useState('ALL');
 
   const loadData = useCallback(async () => {
     if (projectKey !== PROJECT_KEY) {
@@ -282,6 +285,40 @@ function App() {
     };
   }, [issues, workflowRecords, generatedAt]);
 
+  const executionBreakdown = useMemo(() => {
+    const values = [
+      { key: 'PASSED', label: 'Passed', count: report.rows.filter((row) => row.status === 'PASSED').length },
+      { key: 'FAILED', label: 'Failed', count: report.counts.failed },
+      { key: 'ERROR', label: 'Errors', count: report.counts.errors },
+      { key: 'NOT EXECUTED', label: 'Not executed', count: report.counts.missing },
+    ];
+    return values.map((item) => ({
+      ...item,
+      percent: report.counts.total ? Math.round((item.count / report.counts.total) * 100) : 0,
+      bar: '█'.repeat(report.counts.total ? Math.round((item.count / report.counts.total) * 20) : 0),
+    }));
+  }, [report]);
+
+  const filteredRows = useMemo(() => {
+    const query = searchTerm.trim().toLocaleLowerCase();
+    return report.rows.filter((row) => {
+      const matchesSearch = !query || [row.testId, row.key, row.summary]
+        .some((value) => String(value ?? '').toLocaleLowerCase().includes(query));
+      const matchesFilter = (() => {
+        switch (activeFilter) {
+          case 'PASSED': return row.status === 'PASSED' && !row.stale;
+          case 'FAILED': return row.status === 'FAILED';
+          case 'ERROR': return row.status === 'ERROR';
+          case 'NOT EXECUTED': return row.status === 'NOT EXECUTED';
+          case 'STALE': return row.stale;
+          case 'OPEN BUGS': return row.bugs.length > 0;
+          default: return true;
+        }
+      })();
+      return matchesSearch && matchesFilter;
+    });
+  }, [report.rows, searchTerm, activeFilter]);
+
   if (loading) {
     return (
       <Stack space="space.200">
@@ -331,19 +368,31 @@ function App() {
 
           <Stack space="space.150">
             <Heading as="h2">Quality overview</Heading>
-            <Inline space="space.300" alignBlock="start" spread="space-between">
-              <Stack space="space.050"><Heading as="h2">{report.counts.passed}</Heading><Lozenge appearance="success">Passed</Lozenge></Stack>
-              <Stack space="space.050"><Heading as="h2">{report.counts.failed}</Heading><Lozenge appearance="removed">Failed</Lozenge></Stack>
-              <Stack space="space.050"><Heading as="h2">{report.counts.errors}</Heading><Lozenge appearance="removed">Errors</Lozenge></Stack>
-              <Stack space="space.050"><Heading as="h2">{report.counts.missing}</Heading><Lozenge appearance="default">Missing</Lozenge></Stack>
-              <Stack space="space.050"><Heading as="h2">{report.counts.stale}</Heading><Lozenge appearance="moved">Stale</Lozenge></Stack>
-              <Stack space="space.050"><Heading as="h2">{report.counts.openBugLinks}</Heading><Lozenge appearance="default">Open Bugs</Lozenge></Stack>
+            <Inline space="space.100" alignBlock="start" spread="space-between">
+              <Button appearance={activeFilter === 'PASSED' ? 'primary' : 'subtle'} onClick={() => setActiveFilter(activeFilter === 'PASSED' ? 'ALL' : 'PASSED')}><Stack space="space.050"><Heading as="h2">{report.counts.passed}</Heading><Lozenge appearance="success">Passed</Lozenge></Stack></Button>
+              <Button appearance={activeFilter === 'FAILED' ? 'primary' : 'subtle'} onClick={() => setActiveFilter(activeFilter === 'FAILED' ? 'ALL' : 'FAILED')}><Stack space="space.050"><Heading as="h2">{report.counts.failed}</Heading><Lozenge appearance="removed">Failed</Lozenge></Stack></Button>
+              <Button appearance={activeFilter === 'ERROR' ? 'primary' : 'subtle'} onClick={() => setActiveFilter(activeFilter === 'ERROR' ? 'ALL' : 'ERROR')}><Stack space="space.050"><Heading as="h2">{report.counts.errors}</Heading><Lozenge appearance="removed">Errors</Lozenge></Stack></Button>
+              <Button appearance={activeFilter === 'NOT EXECUTED' ? 'primary' : 'subtle'} onClick={() => setActiveFilter(activeFilter === 'NOT EXECUTED' ? 'ALL' : 'NOT EXECUTED')}><Stack space="space.050"><Heading as="h2">{report.counts.missing}</Heading><Lozenge appearance="default">Missing</Lozenge></Stack></Button>
+              <Button appearance={activeFilter === 'STALE' ? 'primary' : 'subtle'} onClick={() => setActiveFilter(activeFilter === 'STALE' ? 'ALL' : 'STALE')}><Stack space="space.050"><Heading as="h2">{report.counts.stale}</Heading><Lozenge appearance="moved">Stale</Lozenge></Stack></Button>
+              <Button appearance={activeFilter === 'OPEN BUGS' ? 'primary' : 'subtle'} onClick={() => setActiveFilter(activeFilter === 'OPEN BUGS' ? 'ALL' : 'OPEN BUGS')}><Stack space="space.050"><Heading as="h2">{report.counts.openBugLinks}</Heading><Lozenge appearance="default">Open Bugs</Lozenge></Stack></Button>
             </Inline>
             <Text>
-              These are evidence indicators, not mutually exclusive buckets:
-              stale results can also be failed or errored. Open Bugs are shown
-              separately and do not currently block readiness.
+              Select a metric to filter the evidence table. Stale is a freshness condition and can overlap with an execution result; open Bugs are informational and do not currently block readiness.
             </Text>
+          </Stack>
+
+          <Stack space="space.100">
+            <Heading as="h2">Execution distribution</Heading>
+            <Text>Latest recorded execution result per Test Case. Freshness is tracked separately.</Text>
+            {executionBreakdown.map((item) => (
+              <Stack key={item.key} space="space.050">
+                <Inline alignBlock="center" spread="space-between">
+                  <Text>{item.label}</Text>
+                  <Text>{item.count} ({item.percent}%)</Text>
+                </Inline>
+                <Text>{item.bar || '—'}</Text>
+              </Stack>
+            ))}
           </Stack>
 
           <Stack space="space.100">
@@ -373,7 +422,20 @@ function App() {
             <Text>Freshness threshold: {FRESHNESS_DAYS} days. Generated: {formatDate(generatedAt)}.</Text>
           </Stack>
 
-          <Heading as="h2">Test Case evidence</Heading>
+          <Stack space="space.100">
+            <Heading as="h2">Test Case evidence</Heading>
+            <Textfield
+              name="testcase-search"
+              placeholder="Search by testcase name, ID or Jira key..."
+              value={searchTerm}
+              onChange={(event) => setSearchTerm(event.target.value)}
+            />
+            <Inline alignBlock="center" space="space.100">
+              <Text>{filteredRows.length} of {report.rows.length} Test Cases shown</Text>
+              {activeFilter !== 'ALL' && <Lozenge appearance="inprogress">{activeFilter}</Lozenge>}
+              {(activeFilter !== 'ALL' || searchTerm) && <Button appearance="subtle" onClick={() => { setActiveFilter('ALL'); setSearchTerm(''); }}>Clear filters</Button>}
+            </Inline>
+          </Stack>
           <DynamicTable
             head={{
               cells: [
@@ -384,7 +446,7 @@ function App() {
                 { key: 'bugs', content: 'Open Bugs' },
               ],
             }}
-            rows={report.rows.map((row) => {
+            rows={filteredRows.map((row) => {
               const displayStatus = row.stale && row.status !== 'NOT EXECUTED'
                 ? 'STALE'
                 : row.status;
@@ -432,7 +494,8 @@ function App() {
                 ],
               };
             })}
-          />
+            />
+          {filteredRows.length === 0 && <Text>No Test Cases match the current search and filter.</Text>}
 
           <Text>
             Freshness threshold: {FRESHNESS_DAYS} days. Generated: {formatDate(generatedAt)}.
