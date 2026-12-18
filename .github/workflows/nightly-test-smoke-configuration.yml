@@ -18,7 +18,6 @@ on:
         type: string
 
 permissions:
-  actions: write
   contents: write
 
 jobs:
@@ -31,7 +30,29 @@ jobs:
         with:
           ref: main
 
-      - name: Configure schedule
+      - name: Update enabled state
+        if: inputs.action == 'Enable nightly TEST Smoke' || inputs.action == 'Disable nightly TEST Smoke'
+        env:
+          REQUESTED_ACTION: ${{ inputs.action }}
+        run: |
+          python - <<'PY'
+          import json
+          import os
+
+          enabled = os.environ["REQUESTED_ACTION"] == "Enable nightly TEST Smoke"
+          path = ".github/nightly-test-smoke.json"
+          with open(path, encoding="utf-8") as file:
+              config = json.load(file)
+
+          config["enabled"] = enabled
+          with open(path, "w", encoding="utf-8", newline="\n") as file:
+              json.dump(config, file, indent=2)
+              file.write("\n")
+
+          print(f"Nightly TEST Smoke enabled: {enabled}")
+          PY
+
+      - name: Validate and update cron schedule
         if: inputs.action == 'Update cron schedule only'
         env:
           CRON_EXPRESSION: ${{ inputs.cron_expression }}
@@ -70,40 +91,31 @@ jobs:
           print(f"Validated and configured cron schedule: {expression} (UTC)")
           PY
 
-      - name: Commit and push schedule change
-        if: inputs.action == 'Update cron schedule only'
+      - name: Commit and push configuration
         run: |
-          if git diff --quiet -- .github/workflows/manual-test-smoke.yml; then
-            echo "The requested cron schedule is already configured. No commit needed."
+          if git diff --quiet -- .github/nightly-test-smoke.json .github/workflows/manual-test-smoke.yml; then
+            echo "Configuration is already up to date. No commit needed."
             exit 0
           fi
 
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add .github/workflows/manual-test-smoke.yml
-          git commit -m "chore: update nightly TEST Smoke schedule"
+          git add .github/nightly-test-smoke.json .github/workflows/manual-test-smoke.yml
+          git commit -m "chore: update nightly TEST Smoke configuration"
           git push origin HEAD:main
 
-      - name: Enable nightly TEST Smoke
-        if: inputs.action == 'Enable nightly TEST Smoke'
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: gh variable set NIGHTLY_TEST_SMOKE_ENABLED --body "true" --repo "$GITHUB_REPOSITORY"
-
-      - name: Disable nightly TEST Smoke
-        if: inputs.action == 'Disable nightly TEST Smoke'
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: gh variable set NIGHTLY_TEST_SMOKE_ENABLED --body "false" --repo "$GITHUB_REPOSITORY"
-
       - name: Show applied configuration
+        env:
+          REQUESTED_ACTION: ${{ inputs.action }}
+          CRON_EXPRESSION: ${{ inputs.cron_expression }}
         run: |
           {
             echo "## Nightly TEST Smoke configuration"
             echo ""
-            echo "- Requested action: **${{ inputs.action }}**"
-            if [ "${{ inputs.action }}" = "Update cron schedule only" ]; then
+            echo "- Requested action: **$REQUESTED_ACTION**"
+            if [ "$REQUESTED_ACTION" = "Update cron schedule only" ]; then
+              echo "- Cron expression: `$CRON_EXPRESSION` (UTC)"
             fi
-            echo ""
-            echo "The schedule is evaluated by GitHub Actions in UTC. Scheduled runs may take some time to reflect a newly committed cron expression."
+            echo "- State is stored in .github/nightly-test-smoke.json."
+            echo "- Scheduled runs use GitHub Actions UTC scheduling."
           } >> "$GITHUB_STEP_SUMMARY"
