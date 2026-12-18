@@ -73,7 +73,7 @@ jobs:
           JIRA_API_TOKEN: ${{ secrets.JIRA_API_TOKEN }}
           FORGE_HISTORY_URL: ${{ vars.FORGE_HISTORY_URL }}
           FORGE_HISTORY_TOKEN: ${{ secrets.FORGE_HISTORY_TOKEN }}
-          PLAYWRIGHT_REPORT_URL: ${{ steps.upload-report.outputs.artifact-url }}
+          PLAYWRIGHT_REPORT_URL: https://muktabar.github.io/QA-CRUD-Lab/reports/${{ github.run_id }}/index.html
           JUNIT_FILE: test-results/junit.xml
           GITHUB_RUN_ID: ${{ github.run_id }}
           GITHUB_RUN_NUMBER: ${{ github.run_number }}
