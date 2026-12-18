@@ -45,6 +45,10 @@ jobs:
           if [ -d report-history/reports ]; then
             cp -a report-history/reports/. public-site/reports/
           fi
+          if [ -d report-history/readiness ]; then
+            mkdir -p public-site/readiness
+            cp -a report-history/readiness/. public-site/readiness/
+          fi
 
       - name: Download report artifact from the completed test run
         uses: actions/download-artifact@v4

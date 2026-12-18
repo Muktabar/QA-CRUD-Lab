@@ -7,5 +7,8 @@
     "backend",
     "tests",
     "qa-crud-lab-test-history"
-  ]
+  ],
+  "scripts": {
+    "report:html": "node --experimental-default-type=module scripts/generate-readiness-report.mjs"
+  }
 }

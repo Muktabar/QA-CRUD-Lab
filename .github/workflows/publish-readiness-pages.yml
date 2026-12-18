@@ -1,0 +1,80 @@
+name: Publish Readiness HTML Report to GitHub Pages
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: github-pages-playwright-report
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    name: Publish archived readiness and Playwright reports
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+
+    steps:
+      - name: Checkout published report archive
+        uses: actions/checkout@v4
+        with:
+          ref: playwright-report-archive
+          path: report-history
+
+      - name: Assemble GitHub Pages site
+        run: |
+          mkdir -p public-site/reports public-site/readiness
+          if [ -d report-history/reports ]; then
+            cp -a report-history/reports/. public-site/reports/
+          fi
+          if [ -d report-history/readiness ]; then
+            cp -a report-history/readiness/. public-site/readiness/
+          fi
+          touch public-site/.nojekyll
+          python - <<'PY'
+          import html
+          import pathlib
+
+          root = pathlib.Path("public-site")
+          readiness = root / "readiness" / "live-readiness.html"
+          reports = sorted(
+              (root / "reports").iterdir(),
+              key=lambda path: path.name,
+              reverse=True
+          ) if (root / "reports").exists() else []
+          report_links = "".join(
+              '<li><a href="/QA-CRUD-Lab/reports/' + html.escape(path.name, quote=True) +
+              '/index.html">Playwright run ' + html.escape(path.name) + '</a></li>'
+              for path in reports if path.is_dir()
+          )
+          readiness_link = (
+              '<p><a href="/QA-CRUD-Lab/readiness/live-readiness.html">Open latest Live Readiness HTML report</a></p>'
+              if readiness.exists() else '<p>No Live Readiness report has been published yet.</p>'
+          )
+          document = """<!doctype html>
+          <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+          <title>QA-CRUD-Lab Reports</title>
+          <style>body{font:16px/1.5 system-ui,sans-serif;max-width:900px;margin:48px auto;padding:0 20px;color:#172033}
+          section{background:#fff;border:1px solid #e2e7ef;border-radius:12px;padding:22px;margin:18px 0}
+          a{color:#2867c7}</style></head><body><h1>QA-CRUD-Lab Reports</h1>
+          <section><h2>Live Readiness</h2>""" + readiness_link + """</section>
+          <section><h2>Playwright execution reports</h2><ul>""" + report_links + """</ul></section>
+          </body></html>"""
+          (root / "index.html").write_text(document, encoding="utf-8")
+          PY
+
+      - name: Configure GitHub Pages
+        uses: actions/configure-pages@v5
+
+      - name: Upload Pages artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: public-site
+
+      - name: Deploy to GitHub Pages
+        uses: actions/deploy-pages@v4
