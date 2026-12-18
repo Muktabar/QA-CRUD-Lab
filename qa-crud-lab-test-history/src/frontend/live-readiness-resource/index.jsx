@@ -106,6 +106,15 @@ function getStatusAppearance(status) {
   return 'default';
 }
 
+// Always link to the published HTML report, never to a downloadable Actions artifact.
+// This also corrects legacy workflow records that stored an artifact URL.
+function getPublishedReportUrl(workflow) {
+  const [owner, repository] = (workflow?.repository ?? '').split('/');
+  const runId = String(workflow?.runId ?? '');
+  if (!owner || !repository || !/^\\d+$/.test(runId)) return '';
+  return `https://${owner.toLowerCase()}.github.io/${repository}/reports/${runId}/index.html`;
+}
+
 function App() {
   const context = useProductContext();
   const projectKey = context?.extension?.project?.key;
@@ -253,12 +262,15 @@ function App() {
     const readiness = counts.failed > 0 || counts.errors > 0 ||
       counts.missing > 0 || counts.stale > 0 ? 'NOT READY' : 'READY';
 
-    const latestWorkflow = workflowRecords
+    const latestWorkflowRecord = workflowRecords
       .filter((workflow) => ['TEST_SMOKE', 'TEST_REGRESSION', 'SINGLE_TEST'].includes(workflow.workflowType))
       .sort((a, b) => {
         const timeDifference = Date.parse(b.startedAt) - Date.parse(a.startedAt);
         return timeDifference || (b.runAttempt ?? 0) - (a.runAttempt ?? 0);
       })[0] ?? null;
+    const latestWorkflow = latestWorkflowRecord
+      ? { ...latestWorkflowRecord, reportUrl: getPublishedReportUrl(latestWorkflowRecord) }
+      : null;
 
     return {
       rows: rows.sort((a, b) => a.testId.localeCompare(b.testId)),
