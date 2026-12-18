@@ -4,6 +4,7 @@ import { invoke, requestJira } from '@forge/bridge';
 import ForgeReconciler, {
   Button,
   Box,
+  DonutChart,
   DynamicTable,
   Heading,
   Inline,
@@ -70,6 +71,12 @@ const expandedStatusStyle = xcss({
   padding: 'space.150',
   boxShadow: 'elevation.shadow.raised',
 });
+const legendSwatches = {
+  PASSED: xcss({ backgroundColor: '#22A06B', width: '10px', height: '10px', borderRadius: 'radius.small' }),
+  FAILED: xcss({ backgroundColor: '#C9372C', width: '10px', height: '10px', borderRadius: 'radius.small' }),
+  ERROR: xcss({ backgroundColor: '#E2B203', width: '10px', height: '10px', borderRadius: 'radius.small' }),
+  'NOT EXECUTED': xcss({ backgroundColor: '#8590A2', width: '10px', height: '10px', borderRadius: 'radius.small' }),
+};
 const executionMetaStyle = xcss({
   backgroundColor: 'elevation.surface.raised',
   borderRadius: 'radius.small',
@@ -488,9 +495,44 @@ function App() {
             </Text>
           </Stack>
 
-          <Stack space="space.100">
+          <Stack space="space.150">
             <Heading as="h2">Execution distribution</Heading>
-            <Text>Expand a result to see its breakdown by test layer. Each layer shows matching cases / total cases in that layer.</Text>
+            <Text>Latest recorded execution result per Test Case. Freshness is tracked separately.</Text>
+            <Inline alignBlock="center" space="space.200">
+              <DonutChart
+                data={executionBreakdown.map((item) => ({
+                  type: item.key,
+                  label: item.label,
+                  value: item.count,
+                }))}
+                colorAccessor="type"
+                labelAccessor="label"
+                valueAccessor="value"
+                colorPalette={[
+                  { key: 'PASSED', value: '#22A06B' },
+                  { key: 'FAILED', value: '#C9372C' },
+                  { key: 'ERROR', value: '#E2B203' },
+                  { key: 'NOT EXECUTED', value: '#8590A2' },
+                ]}
+                innerRadius={62}
+                outerRadius={100}
+                width={280}
+                height={240}
+                hideMenu
+                showBorder={false}
+              />
+              <Stack space="space.100">
+                {executionBreakdown.map((item) => (
+                  <Inline key={item.key} alignBlock="center" space="space.100">
+                    <Box xcss={legendSwatches[item.key]} />
+                    <Text>{item.label}</Text>
+                    <Text weight="semibold">{item.count}</Text>
+                    <Text color="color.text.subtle">({item.percent}%)</Text>
+                  </Inline>
+                ))}
+              </Stack>
+            </Inline>
+            <Text>Expand a result below to see its breakdown by test layer. Each layer shows matching cases / total cases in that layer.</Text>
             {executionBreakdown.map((item) => {
               const expanded = expandedStatus === item.key;
               return (
