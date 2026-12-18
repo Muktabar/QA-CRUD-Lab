@@ -309,7 +309,7 @@ resolver.define('getReleaseSnapshot', async (req) => {
 
   const id = String(req.payload?.id ?? '');
   if (!id.startsWith(RELEASE_SNAPSHOT_PREFIX) ||
-      !/^release-snapshot#QACR#\\d+#[0-9a-f-]{36}$/i.test(id)) {
+      !/^release-snapshot#QACR#\d+#[0-9a-f-]{36}$/i.test(id)) {
     throw new Error('Invalid Release Snapshot identifier.');
   }
 
