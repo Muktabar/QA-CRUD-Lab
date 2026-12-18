@@ -661,7 +661,7 @@ function App() {
                         );
                       })}
                       {exceptionError && <SectionMessage appearance="error"><Text>{exceptionError}</Text></SectionMessage>}
-                      {showExceptionForm ? (
+                      {showExceptionForm && (
                         <Stack space="space.100">
                           <Select
                             placeholder="Select a Test Case"
