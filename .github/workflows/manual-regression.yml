@@ -1,4 +1,4 @@
-name: Manual TEST Regression
+name: 01 · TESTING — TEST Regression
 
 on:
   workflow_dispatch:
