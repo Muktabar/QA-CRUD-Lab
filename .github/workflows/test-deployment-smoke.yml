@@ -1,5 +1,5 @@
 
-name: TEST Deployment Smoke
+name: 04 · CI — Deployment Smoke
 
 on:
   deployment_status:
