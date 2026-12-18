@@ -17,7 +17,7 @@ function getCustomValue(value) {
 function isSuperseded(issue) {
   const summary = issue.fields?.summary ?? '';
   const labels = issue.fields?.labels ?? [];
-  const hasObsoleteSummaryPrefix = /^\\s*(?:duplicate|superseded)\\s*(?:[-:—]|$)/i.test(summary);
+  const hasObsoleteSummaryPrefix = /^\s*(?:duplicate|superseded)\s*(?:[-:—]|$)/i.test(summary);
   const hasObsoleteLabel = labels.some((label) =>
     /^(?:duplicate-superseded|duplicate|superseded)$/i.test(label.trim())
   );
