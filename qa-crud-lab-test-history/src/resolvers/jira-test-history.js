@@ -304,6 +304,23 @@ resolver.define('getReleaseSnapshots', async (req) => {
   };
 });
 
+resolver.define('deleteReleaseSnapshot', async (req) => {
+  if (req.context?.extension?.project?.key !== 'QACR') {
+    throw new Error('Release Snapshots can only be deleted from the QACR project.');
+  }
+
+  const id = String(req.payload?.id ?? '');
+  if (!/^release-snapshot#QACR#\\d{13}#[0-9a-f-]{36}$/i.test(id)) {
+    throw new Error('Invalid Release Snapshot identifier.');
+  }
+
+  const snapshot = await kvs.get(id);
+  if (!snapshot) throw new Error('Release Snapshot not found.');
+
+  await kvs.delete(id);
+  return { id, deleted: true };
+});
+
 resolver.define('getReleaseSnapshot', async (req) => {
   if (req.context?.extension?.project?.key !== 'QACR') {
     throw new Error('Release Snapshots are only available in the QACR project.');
