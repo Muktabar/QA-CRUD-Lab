@@ -369,12 +369,12 @@ function App() {
           <Stack space="space.150">
             <Heading as="h2">Quality overview</Heading>
             <Inline space="space.100" alignBlock="start" spread="space-between">
-              <Button appearance={activeFilter === 'PASSED' ? 'primary' : 'subtle'} onClick={() => setActiveFilter(activeFilter === 'PASSED' ? 'ALL' : 'PASSED')}><Stack space="space.050"><Heading as="h2">{report.counts.passed}</Heading><Lozenge appearance="success">Passed</Lozenge></Stack></Button>
-              <Button appearance={activeFilter === 'FAILED' ? 'primary' : 'subtle'} onClick={() => setActiveFilter(activeFilter === 'FAILED' ? 'ALL' : 'FAILED')}><Stack space="space.050"><Heading as="h2">{report.counts.failed}</Heading><Lozenge appearance="removed">Failed</Lozenge></Stack></Button>
-              <Button appearance={activeFilter === 'ERROR' ? 'primary' : 'subtle'} onClick={() => setActiveFilter(activeFilter === 'ERROR' ? 'ALL' : 'ERROR')}><Stack space="space.050"><Heading as="h2">{report.counts.errors}</Heading><Lozenge appearance="removed">Errors</Lozenge></Stack></Button>
-              <Button appearance={activeFilter === 'NOT EXECUTED' ? 'primary' : 'subtle'} onClick={() => setActiveFilter(activeFilter === 'NOT EXECUTED' ? 'ALL' : 'NOT EXECUTED')}><Stack space="space.050"><Heading as="h2">{report.counts.missing}</Heading><Lozenge appearance="default">Missing</Lozenge></Stack></Button>
-              <Button appearance={activeFilter === 'STALE' ? 'primary' : 'subtle'} onClick={() => setActiveFilter(activeFilter === 'STALE' ? 'ALL' : 'STALE')}><Stack space="space.050"><Heading as="h2">{report.counts.stale}</Heading><Lozenge appearance="moved">Stale</Lozenge></Stack></Button>
-              <Button appearance={activeFilter === 'OPEN BUGS' ? 'primary' : 'subtle'} onClick={() => setActiveFilter(activeFilter === 'OPEN BUGS' ? 'ALL' : 'OPEN BUGS')}><Stack space="space.050"><Heading as="h2">{report.counts.openBugLinks}</Heading><Lozenge appearance="default">Open Bugs</Lozenge></Stack></Button>
+              <Button appearance={activeFilter === 'PASSED' ? 'primary' : 'subtle'} onClick={() => setActiveFilter(activeFilter === 'PASSED' ? 'ALL' : 'PASSED')}>{report.counts.passed} Passed</Button>
+              <Button appearance={activeFilter === 'FAILED' ? 'primary' : 'subtle'} onClick={() => setActiveFilter(activeFilter === 'FAILED' ? 'ALL' : 'FAILED')}>{report.counts.failed} Failed</Button>
+              <Button appearance={activeFilter === 'ERROR' ? 'primary' : 'subtle'} onClick={() => setActiveFilter(activeFilter === 'ERROR' ? 'ALL' : 'ERROR')}>{report.counts.errors} Errors</Button>
+              <Button appearance={activeFilter === 'NOT EXECUTED' ? 'primary' : 'subtle'} onClick={() => setActiveFilter(activeFilter === 'NOT EXECUTED' ? 'ALL' : 'NOT EXECUTED')}>{report.counts.missing} Missing</Button>
+              <Button appearance={activeFilter === 'STALE' ? 'primary' : 'subtle'} onClick={() => setActiveFilter(activeFilter === 'STALE' ? 'ALL' : 'STALE')}>{report.counts.stale} Stale</Button>
+              <Button appearance={activeFilter === 'OPEN BUGS' ? 'primary' : 'subtle'} onClick={() => setActiveFilter(activeFilter === 'OPEN BUGS' ? 'ALL' : 'OPEN BUGS')}>{report.counts.openBugLinks} Open Bugs</Button>
             </Inline>
             <Text>
               Select a metric to filter the evidence table. Stale is a freshness condition and can overlap with an execution result; open Bugs are informational and do not currently block readiness.
