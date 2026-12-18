@@ -77,7 +77,7 @@ jobs:
               content = file.read()
 
           updated, count = re.subn(
-              r"(?m)^(\\s*- cron: )[\\\"']?[^\\\"'\\n]+[\\\"']?\\s*$",
+              r"(?m)^(\s*- cron: )[\"']?[^\"'\n]+[\"']?\s*$",
               lambda match: f"{match.group(1)}'{expression}'",
               content,
               count=1,
