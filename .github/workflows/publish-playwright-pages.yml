@@ -130,6 +130,7 @@ jobs:
           attempt = os.environ["SOURCE_RUN_ATTEMPT"]
           branch = os.environ["SOURCE_BRANCH"]
           sha = os.environ["SOURCE_SHA"][:7]
+          source_run_id = os.environ["SOURCE_RUN_ID"]
 
           document = f"""<!doctype html>
           <html lang="en">
@@ -168,14 +169,14 @@ jobs:
             </header>
             <section class="panel">
               <h2>Test results</h2>
-              <p class="muted">Only stable test IDs, outcomes and durations are shown. Test data, error messages, screenshots and traces are deliberately excluded.</p>
+              <p class="muted">This summary shows stable test IDs, outcomes and durations. Open the interactive report for detailed test output and failure attachments.</p>
               <table>
                 <thead><tr><th>Test ID</th><th>Result</th><th>Duration</th></tr></thead>
                 <tbody>{rows}</tbody>
               </table>
             </section>
             <footer>
-              <a href="/QA-CRUD-Lab/reports/{safe(os.environ["SOURCE_RUN_ID"])}/index.html">Open interactive Playwright HTML report</a> ·
+              <a href="/QA-CRUD-Lab/reports/{safe(source_run_id)}/index.html">Open interactive Playwright HTML report</a> ·
               <a href="{safe(run_url)}">Open original GitHub Actions run</a>.
               This public report includes test details and failure attachments; keep secrets and personal data out of test inputs.
             </footer>
