@@ -1,4 +1,5 @@
 import Resolver from '@forge/resolver';
+import { randomUUID } from 'node:crypto';
 import { kvs, WhereConditions } from '@forge/kvs';
 
 const resolver = new Resolver();
@@ -163,6 +164,158 @@ resolver.define('getLiveReadinessExecutions', async (req) => {
     freshnessThresholdDays: 7,
     truncated: records.length >= MAX_WORKFLOW_RECORDS,
   };
+});
+
+
+const RELEASE_SNAPSHOT_PREFIX = 'release-snapshot#QACR#';
+const MAX_SNAPSHOT_BYTES = 220 * 1024;
+const MAX_SNAPSHOT_ROWS = 2000;
+
+function boundedString(value, maxLength = 500) {
+  return typeof value === 'string' ? value.slice(0, maxLength) : '';
+}
+
+function snapshotRow(row) {
+  return {
+    key: boundedString(row.key, 40),
+    testId: boundedString(row.testId, 100),
+    summary: boundedString(row.summary, 500),
+    layer: boundedString(row.layer, 80) || 'Unknown',
+    status: ['PASSED', 'FAILED', 'ERROR', 'NOT EXECUTED'].includes(row.status) ? row.status : 'NOT EXECUTED',
+    stale: Boolean(row.stale),
+    age: Number.isFinite(row.age) ? row.age : null,
+    executedAt: boundedString(row.executedAt, 40) || null,
+    workflowName: boundedString(row.workflowName, 200),
+    runUrl: boundedString(row.runUrl, 500),
+    reportUrl: boundedString(row.reportUrl, 500),
+    jiraUrl: boundedString(row.jiraUrl, 500),
+    bugs: (Array.isArray(row.bugs) ? row.bugs : []).slice(0, 30).map((bug) => ({
+      key: boundedString(bug.key, 40),
+      summary: boundedString(bug.summary, 500),
+      status: boundedString(bug.status, 80),
+      priority: boundedString(bug.priority, 80),
+      url: boundedString(bug.url, 500),
+      labels: (Array.isArray(bug.labels) ? bug.labels : []).slice(0, 20).map((label) => boundedString(label, 80)),
+    })),
+  };
+}
+
+resolver.define('createReleaseSnapshot', async (req) => {
+  if (req.context?.extension?.project?.key !== 'QACR') {
+    throw new Error('Release Snapshots can only be created from the QACR project.');
+  }
+
+  const source = req.payload?.report;
+  const exceptions = req.payload?.exceptions;
+  if (!source || !source.counts || !Array.isArray(source.rows) ||
+      !Array.isArray(source.exceptionRows) ||
+      !['READY', 'NOT READY'].includes(source.readiness) ||
+      !Number.isFinite(Date.parse(source.generatedAt)) ||
+      !Number.isInteger(source.freshnessThresholdDays) ||
+      source.freshnessThresholdDays < 1 || source.freshnessThresholdDays > 365 ||
+      source.rows.length + source.exceptionRows.length > MAX_SNAPSHOT_ROWS) {
+    throw new Error('The readiness report is incomplete or exceeds the supported Test Case limit.');
+  }
+
+  const countFields = ['total', 'passed', 'failed', 'errors', 'missing', 'stale', 'openBugLinks'];
+  const counts = {};
+  for (const field of countFields) {
+    if (!Number.isInteger(source.counts[field]) || source.counts[field] < 0) {
+      throw new Error('The readiness report contains invalid quality counts.');
+    }
+    counts[field] = source.counts[field];
+  }
+
+  const createdAt = new Date().toISOString();
+  const id = RELEASE_SNAPSHOT_PREFIX + Date.now() + '#' + randomUUID();
+  const snapshot = {
+    id,
+    schemaVersion: 1,
+    projectKey: 'QACR',
+    releaseName: boundedString(req.payload?.releaseName, 120).trim() || 'Unlabelled release',
+    readiness: source.readiness,
+    createdAt,
+    createdBy: req.context?.accountId ?? 'Unknown Jira user',
+    sourceGeneratedAt: source.generatedAt,
+    freshnessThresholdDays: source.freshnessThresholdDays,
+    counts,
+    rows: source.rows.map(snapshotRow),
+    exceptionRows: source.exceptionRows.map(snapshotRow),
+    exceptionCount: source.exceptionCount || 0,
+    exceptions: (Array.isArray(exceptions) ? exceptions : []).slice(0, 2000).map((item) => ({
+      issueKey: boundedString(item.issueKey, 40),
+      reason: boundedString(item.reason, 1000),
+      createdAt: boundedString(item.createdAt, 40),
+      createdBy: boundedString(item.createdBy, 200),
+    })),
+    originalInScopeCount: source.originalInScopeCount || 0,
+    excludedCount: source.excludedCount || 0,
+    supersededCount: source.supersededCount || 0,
+    latestWorkflow: source.latestWorkflow ? {
+      workflowName: boundedString(source.latestWorkflow.workflowName, 200),
+      workflowType: boundedString(source.latestWorkflow.workflowType, 80),
+      workflowStatus: boundedString(source.latestWorkflow.workflowStatus, 40),
+      startedAt: boundedString(source.latestWorkflow.startedAt, 40),
+      finishedAt: boundedString(source.latestWorkflow.finishedAt, 40),
+      runId: boundedString(String(source.latestWorkflow.runId ?? ''), 40),
+      runAttempt: Number.isInteger(source.latestWorkflow.runAttempt) ? source.latestWorkflow.runAttempt : 1,
+      runUrl: boundedString(source.latestWorkflow.runUrl, 500),
+      reportUrl: boundedString(source.latestWorkflow.reportUrl, 500),
+      branch: boundedString(source.latestWorkflow.branch, 255),
+      commitSha: boundedString(source.latestWorkflow.commitSha, 64),
+    } : null,
+  };
+
+  const payloadBytes = Buffer.byteLength(JSON.stringify(snapshot), 'utf8');
+  if (payloadBytes > MAX_SNAPSHOT_BYTES) {
+    throw new Error('This snapshot is too large to store safely (' + Math.ceil(payloadBytes / 1024) +
+      ' KB). Reduce the Test Case evidence size before creating a snapshot.');
+  }
+
+  await kvs.set(id, snapshot, { keyPolicy: 'FAIL_IF_EXISTS' });
+  return { snapshot };
+});
+
+resolver.define('getReleaseSnapshots', async (req) => {
+  if (req.context?.extension?.project?.key !== 'QACR') {
+    throw new Error('Release Snapshots are only available in the QACR project.');
+  }
+
+  const result = await kvs.query()
+    .where('key', WhereConditions.beginsWith(RELEASE_SNAPSHOT_PREFIX))
+    .limit(25)
+    .getMany();
+
+  return {
+    snapshots: result.results
+      .map((item) => item.value)
+      .sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt))
+      .map((snapshot) => ({
+        id: snapshot.id,
+        releaseName: snapshot.releaseName,
+        readiness: snapshot.readiness,
+        createdAt: snapshot.createdAt,
+        createdBy: snapshot.createdBy,
+        counts: snapshot.counts,
+        testCaseCount: snapshot.rows.length + snapshot.exceptionRows.length,
+      })),
+  };
+});
+
+resolver.define('getReleaseSnapshot', async (req) => {
+  if (req.context?.extension?.project?.key !== 'QACR') {
+    throw new Error('Release Snapshots are only available in the QACR project.');
+  }
+
+  const id = String(req.payload?.id ?? '');
+  if (!id.startsWith(RELEASE_SNAPSHOT_PREFIX) ||
+      !/^release-snapshot#QACR#\\d+#[0-9a-f-]{36}$/i.test(id)) {
+    throw new Error('Invalid Release Snapshot identifier.');
+  }
+
+  const snapshot = await kvs.get(id);
+  if (!snapshot) throw new Error('Release Snapshot not found.');
+  return { snapshot };
 });
 
 const READINESS_REPORT_REPOSITORY = 'Muktabar/QA-CRUD-Lab';
