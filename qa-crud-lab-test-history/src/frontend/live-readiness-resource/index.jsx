@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { invoke, requestJira } from '@forge/bridge';
+import { calculateReadinessReport } from '../../shared/readiness-model';
 
 import ForgeReconciler, {
   Button,
