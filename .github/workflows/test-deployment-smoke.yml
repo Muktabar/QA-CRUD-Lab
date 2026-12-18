@@ -22,7 +22,7 @@ jobs:
         with:
           node-version: 24
 
-name: Install test dependencies
+      - name: Install test dependencies
         run: npm ci
         working-directory: tests
 
