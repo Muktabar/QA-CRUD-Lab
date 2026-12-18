@@ -43,7 +43,7 @@ function getLinkedBugs(issue, jiraBaseUrl) {
       statusCategory: bug.fields?.status?.statusCategory?.key ?? '',
       priority: bug.fields?.priority?.name ?? 'Unprioritized',
       labels: bug.fields?.labels ?? [],
-      url: jiraBaseUrl ? jiraBaseUrl + '/browse/' + bug.key : '',
+      url: jiraBaseUrl + '/browse/' + bug.key,
     }))
     .filter((bug) => !['done', 'completed'].includes(bug.statusCategory) &&
       !['Done', 'Closed', 'Resolved'].includes(bug.status));
@@ -86,7 +86,7 @@ export function calculateReadinessReport({
   jiraBaseUrl = '',
   freshnessDays = 7,
 } = {}) {
-  const now = generatedAt ? Date.parse(generatedAt) : Date.now();
+  // The caller supplies the evaluation timestamp so this calculation stays deterministic.\n  const now = generatedAt ? Date.parse(generatedAt) : 0;
   const latestByIssue = new Map();
 
   for (const workflow of workflowRecords) {
@@ -180,7 +180,7 @@ export function calculateReadinessReport({
     counts,
     readiness,
     latestWorkflow,
-    generatedAt: generatedAt ?? new Date(now).toISOString(),
+    generatedAt: generatedAt ?? new Date(0).toISOString(),
     freshnessThresholdDays: freshnessDays,
   };
 }
