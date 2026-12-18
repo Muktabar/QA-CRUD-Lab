@@ -1,0 +1,85 @@
+name: Generate workspace lockfile (Linux validation)
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  generate-lockfile:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22.20.0'
+
+      - name: Show tool versions
+        run: |
+          node --version
+          npm --version
+
+      - name: Generate root workspace lockfile
+        run: npm install --package-lock-only --ignore-scripts --include=optional --no-audit --no-fund
+
+      - name: Validate workspace and cross-platform optional packages
+        run: |
+          node <<'NODE'
+          const fs = require('node:fs');
+          const lock = JSON.parse(fs.readFileSync('package-lock.json', 'utf8'));
+          const packages = lock.packages || {};
+          const expectedWorkspaces = [
+            'frontend',
+            'backend',
+            'tests',
+            'qa-crud-lab-test-history',
+          ];
+
+          const declared = packages['']?.workspaces || [];
+          for (const workspace of expectedWorkspaces) {
+            if (!declared.includes(workspace) || !packages[workspace]) {
+              throw new Error(`Workspace missing from root lockfile: ${workspace}`);
+            }
+          }
+
+          const required = [
+            ['frontend/node_modules/@esbuild/linux-x64', '0.27.0'],
+            ['frontend/node_modules/@esbuild/win32-x64', '0.27.0'],
+            ['backend/node_modules/@esbuild/linux-x64', '0.28.2'],
+            ['backend/node_modules/@esbuild/win32-x64', '0.28.2'],
+            ['frontend/node_modules/@rolldown/binding-linux-x64-gnu', '1.4.0'],
+            ['frontend/node_modules/@rolldown/binding-win32-x64-msvc', '1.4.0'],
+            ['frontend/node_modules/lightningcss-linux-x64-gnu', '1.33.0'],
+            ['frontend/node_modules/lightningcss-win32-x64-msvc', '1.33.0'],
+          ];
+
+          for (const [path, version] of required) {
+            const entry = packages[path];
+            if (!entry) throw new Error(`Missing cross-platform package record: ${path}`);
+            if (entry.version !== version) {
+              throw new Error(`Unexpected version for ${path}: ${entry.version}; expected ${version}`);
+            }
+            if (!entry.resolved || !entry.integrity) {
+              throw new Error(`Missing resolved URL or integrity metadata: ${path}`);
+            }
+            console.log(`OK ${path}@${entry.version}`);
+          }
+
+          console.log(`Validated ${expectedWorkspaces.length} workspaces and ${required.length} cross-platform optional package records.`);
+          NODE
+
+      - name: Ensure existing workspace lockfiles were not changed
+        run: git diff --exit-code -- frontend/package-lock.json backend/package-lock.json tests/package-lock.json qa-crud-lab-test-history/package-lock.json
+
+      - name: Upload generated root lockfile for review
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: generated-root-workspace-lockfile
+          path: package-lock.json
+          if-no-files-found: error
+          retention-days: 7
