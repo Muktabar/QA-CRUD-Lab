@@ -15,14 +15,30 @@ if (!inputPath) {
 }
 
 const input = JSON.parse(await readFile(resolve(inputPath), 'utf8'));
+if (!Array.isArray(input.issues) || input.issues.length === 0) {
+  throw new TypeError('Input must contain a non-empty issues array; refusing to generate a potentially misleading empty READY report.');
+}
+if (!Array.isArray(input.workflowRecords)) {
+  throw new TypeError('Input must contain a workflowRecords array (use [] only when no eligible executions exist).');
+}
+if (input.exceptions !== undefined && !Array.isArray(input.exceptions)) {
+  throw new TypeError('Input exceptions must be an array.');
+}
+const generatedAt = input.generatedAt || new Date().toISOString();
+if (!Number.isFinite(Date.parse(generatedAt))) {
+  throw new TypeError('generatedAt must be a valid date/time string.');
+}
 const report = calculateReadinessReport({
   issues: input.issues,
   workflowRecords: input.workflowRecords,
   exceptions: input.exceptions,
-  generatedAt: input.generatedAt,
+  generatedAt,
   jiraBaseUrl: input.jiraBaseUrl,
   freshnessDays: input.freshnessDays ?? 7,
 });
+if (report.rows.length === 0 && report.exceptionRows.length === 0) {
+  throw new TypeError('No eligible Test Cases were found in the supplied issues; refusing to generate an empty readiness report.');
+}
 const html = generateReadinessHtmlReport(report, {
   projectKey: input.projectKey || 'QACR',
   release: input.release || 'Not specified',
