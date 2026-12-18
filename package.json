@@ -1,0 +1,11 @@
+{
+  "name": "qa-crud-lab",
+  "private": true,
+  "packageManager": "npm@11.20.0",
+  "workspaces": [
+    "frontend",
+    "backend",
+    "tests",
+    "qa-crud-lab-test-history"
+  ]
+}
