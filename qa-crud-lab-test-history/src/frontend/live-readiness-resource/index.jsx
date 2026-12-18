@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { invoke, requestJira } from '@forge/bridge';
 import { calculateReadinessReport } from '../../shared/readiness-model';
+import { generateReadinessHtmlReport } from '../../shared/readiness-html-report.mjs';
 
 import ForgeReconciler, {
   Button,
@@ -147,6 +148,9 @@ function App() {
   const [searchTerm, setSearchTerm] = useState('');
   const [activeFilter, setActiveFilter] = useState('ALL');
   const [expandedStatus, setExpandedStatus] = useState('');
+  const [publishingReadinessReport, setPublishingReadinessReport] = useState(false);
+  const [publishedReadinessUrl, setPublishedReadinessUrl] = useState('');
+  const [publishReadinessError, setPublishReadinessError] = useState('');
 
   const loadData = useCallback(async () => {
     if (projectKey !== PROJECT_KEY) {
@@ -228,6 +232,27 @@ function App() {
       setSavingException(false);
     }
   }, [selectedExceptionIssueKey, exceptionReason, loadData]);
+
+  const publishReadinessReport = useCallback(async () => {
+    setPublishReadinessError('');
+    setPublishingReadinessReport(true);
+    try {
+      const html = generateReadinessHtmlReport(report, {
+        projectKey: PROJECT_KEY,
+        title: 'QA Readiness Report',
+        exceptions,
+        generatedAt: report.generatedAt,
+      });
+      const result = await invoke('publishLiveReadinessReport', { html });
+      if (!result?.url) throw new Error('The publishing service did not return a report URL.');
+      setPublishedReadinessUrl(result.url);
+    } catch (err) {
+      console.error('Failed to publish Live Readiness HTML report:', err);
+      setPublishReadinessError(err?.message || 'Unable to publish the Readiness HTML report.');
+    } finally {
+      setPublishingReadinessReport(false);
+    }
+  }, [report, exceptions]);
 
   const removeException = useCallback(async (issueKey) => {
     setExceptionError('');
@@ -620,6 +645,19 @@ function App() {
                 </Inline>
               </>
             ) : <Text>No eligible TEST workflow execution has been recorded yet.</Text>}
+          </Stack>
+
+          <Stack space="space.100">
+            <Heading as="h2">Readiness HTML report</Heading>
+            <Text>Generate and publish a standalone HTML report from the current Live Readiness evidence.</Text>
+            <Inline alignBlock="center" space="space.100">
+              <Button appearance="primary" onClick={publishReadinessReport} isDisabled={publishingReadinessReport || refreshing}>
+                {publishingReadinessReport ? 'Publishing report...' : 'Generate Readiness HTML Report'}
+              </Button>
+              {publishedReadinessUrl && <Link href={publishedReadinessUrl} openNewTab>Open Readiness HTML Report</Link>}
+            </Inline>
+            {publishReadinessError && <SectionMessage appearance="error"><Text>{publishReadinessError}</Text></SectionMessage>}
+            <Text color="color.text.subtle">The published report is publicly accessible through this repository's GitHub Pages site.</Text>
           </Stack>
 
           <Stack space="space.050">
