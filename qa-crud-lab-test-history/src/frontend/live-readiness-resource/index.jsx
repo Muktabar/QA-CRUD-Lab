@@ -160,6 +160,8 @@ function App() {
   const [loadingSnapshots, setLoadingSnapshots] = useState(false);
   const [creatingSnapshot, setCreatingSnapshot] = useState(false);
   const [snapshotError, setSnapshotError] = useState('');
+  const [confirmDeleteSnapshotId, setConfirmDeleteSnapshotId] = useState('');
+  const [deletingSnapshotId, setDeletingSnapshotId] = useState('');
 
 
   const loadData = useCallback(async () => {
@@ -309,6 +311,21 @@ function App() {
       setCreatingSnapshot(false);
     }
   }, [releaseName, report, exceptions]);
+
+  const deleteReleaseSnapshot = useCallback(async (id) => {
+    setSnapshotError('');
+    setDeletingSnapshotId(id);
+    try {
+      await invoke('deleteReleaseSnapshot', { id });
+      setReleaseSnapshots((previous) => previous.filter((snapshot) => snapshot.id !== id));
+      if (selectedSnapshot?.id === id) setSelectedSnapshot(null);
+      setConfirmDeleteSnapshotId('');
+    } catch (err) {
+      setSnapshotError(err?.message || 'Unable to delete the Release Snapshot.');
+    } finally {
+      setDeletingSnapshotId('');
+    }
+  }, [selectedSnapshot]);
 
   const openReleaseSnapshot = useCallback(async (id) => {
     setSnapshotError('');
@@ -750,7 +767,7 @@ function App() {
             </Inline>
             <Text color="color.text.subtle">
               Snapshots are stored in this Forge environment. The latest 25 are shown here.
-              They are not editable or deletable from the app.
+              Snapshots are immutable after creation, but can be permanently deleted.
             </Text>
             {snapshotError && <SectionMessage appearance="error"><Text>{snapshotError}</Text></SectionMessage>}
             {loadingSnapshots && <Text>Loading snapshot history...</Text>}
@@ -774,6 +791,21 @@ function App() {
                     <Button appearance="subtle" onClick={() => openReleaseSnapshot(snapshot.id)}>
                       View
                     </Button>
+                    {confirmDeleteSnapshotId === snapshot.id ? (
+                      <>
+                        <Text color="color.text.danger">Delete permanently?</Text>
+                        <Button appearance="danger" onClick={() => deleteReleaseSnapshot(snapshot.id)}
+                          isDisabled={deletingSnapshotId === snapshot.id}>
+                          {deletingSnapshotId === snapshot.id ? 'Deleting...' : 'Confirm delete'}
+                        </Button>
+                        <Button appearance="subtle" onClick={() => setConfirmDeleteSnapshotId('')}
+                          isDisabled={deletingSnapshotId === snapshot.id}>Cancel</Button>
+                      </>
+                    ) : (
+                      <Button appearance="subtle" onClick={() => setConfirmDeleteSnapshotId(snapshot.id)}>
+                        Delete
+                      </Button>
+                    )}
                   </Inline>
                 </Inline>
               </Box>
