@@ -60,13 +60,20 @@ export function generateReadinessHtmlReport(report, options = {}) {
   const layers = [...new Set(report.rows.map((row) => row.layer || 'Unknown'))].sort();
   const layerOptions = layers.map((layer) => '<option value="' + escapeHtml(layer) + '">' + escapeHtml(layer) + '</option>').join('');
   const evidenceRows = report.rows.map((row) => {
+    const stories = (row.stories || []).map((story) =>
+      link(story.url, story.key) + '<br><span class="muted">' + escapeHtml(story.summary) + '</span>'
+    ).join('<br>') || '—';
     const bugs = (row.bugs || []).map((bug) => link(bug.url, bug.key)).join(', ') || '—';
     const status = row.status || 'NOT EXECUTED';
     const freshness = status === 'NOT EXECUTED' ? 'missing' : row.stale ? 'stale' : 'fresh';
-    const searchText = [row.testId, row.key, row.summary, row.jiraUrl, ...(row.bugs || []).map((bug) => bug.key)].join(' ');
+    const searchText = [
+      row.testId, row.key, row.summary, row.jiraUrl,
+      ...(row.stories || []).flatMap((story) => [story.key, story.summary]),
+      ...(row.bugs || []).map((bug) => bug.key),
+    ].join(' ');
     return '<tr data-search="' + escapeHtml(searchText.toLowerCase()) + '" data-layer="' + escapeHtml(row.layer || 'Unknown') +
       '" data-status="' + escapeHtml(status) + '" data-freshness="' + freshness + '"><td>' +
-      link(row.jiraUrl, row.testId || row.key) + '<br><span class="muted">' + escapeHtml(row.summary) +
+      stories + '</td><td>' + link(row.jiraUrl, row.testId || row.key) + '<br><span class="muted">' + escapeHtml(row.summary) +
       '</span></td><td>' + escapeHtml(row.layer || 'Unknown') + '</td><td><span class="pill ' +
       (row.stale ? 'amber' : status === 'PASSED' ? 'green' : status === 'FAILED' || status === 'ERROR' ? 'red' : 'grey') +
       '">' + escapeHtml(resultLabel(row)) + '</span></td><td>' + escapeHtml(formatDate(row.executedAt)) +
@@ -134,16 +141,16 @@ ${exceptionDetails || '<tr><td colspan="4">No active exceptions.</td></tr>'}</tb
 <section class="section"><h2>Latest eligible execution</h2><div class="panel">${workflowBlock}</div></section>
 <section class="section"><h2>Test Case evidence</h2><div class="panel">
 <div class="evidence-filters" role="search" aria-label="Filter Test Case evidence">
-<label class="filter-field">Search Test Cases<input id="evidence-search" type="search" placeholder="Search by name, ID, or Jira key..." autocomplete="off"></label>
+<label class="filter-field">Search Test Cases<input id="evidence-search" type="search" placeholder="Search by Test Case or User Story..." autocomplete="off"></label>
 <label class="filter-field">Layer<select id="evidence-layer"><option value="">All layers</option>${layerOptions}</select></label>
 <label class="filter-field">Latest result<select id="evidence-status"><option value="">All results</option><option value="PASSED">Passed</option><option value="FAILED">Failed</option><option value="ERROR">Error</option><option value="NOT EXECUTED">Not executed</option></select></label>
 <label class="filter-field">Freshness<select id="evidence-freshness"><option value="">All freshness</option><option value="fresh">Fresh</option><option value="stale">Stale</option><option value="missing">Missing</option></select></label>
 <button class="reset-filters" id="evidence-reset" type="button">Reset filters</button>
 </div>
 <p class="filter-summary" id="evidence-count" aria-live="polite">${report.rows.length} of ${report.rows.length} Test Cases shown</p>
-<div class="table-wrap"><table><thead><tr><th>Test Case</th><th>Layer</th><th>Latest result</th><th>Executed</th><th>Open Bugs</th></tr></thead><tbody id="evidence-body">
-${evidenceRows || '<tr><td colspan="5">No in-scope Test Cases.</td></tr>'}
-<tr id="evidence-no-results" class="no-results" hidden><td colspan="5">No Test Cases match the selected filters.</td></tr></tbody></table></div></div></section>
+<div class="table-wrap"><table><thead><tr><th>User Stories</th><th>Test Case</th><th>Layer</th><th>Latest result</th><th>Executed</th><th>Open Bugs</th></tr></thead><tbody id="evidence-body">
+${evidenceRows || '<tr><td colspan="6">No in-scope Test Cases.</td></tr>'}
+<tr id="evidence-no-results" class="no-results" hidden><td colspan="6">No Test Cases match the selected filters.</td></tr></tbody></table></div></div></section>
 <section class="section"><h2>Scope and methodology</h2><div class="panel"><ul>
 <li>Eligible evidence: TEST Smoke, TEST Regression and Single Test workflows.</li><li>Production Smoke and local infrastructure runs are excluded.</li>
 <li>Evidence older than ${escapeHtml(freshnessDays)} days is stale.</li><li>Failed, errored, missing or stale evidence prevents READY.</li>
