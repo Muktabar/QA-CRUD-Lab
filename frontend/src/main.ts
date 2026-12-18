@@ -15,7 +15,7 @@ app.innerHTML = `
     <main class="main-content">
       <header class="page-header">
         <div><h1>Employee Management</h1><p>Manage employee data (Create, Read, Update and Delete)</p></div>
-        <span class="demo-label">QA Demo Application</span>
+        <span class="demo-label">QA Demo Application · Version 1.0.1</span>
       </header>
       <section class="dashboard-content">
         <div class="toolbar">
@@ -104,7 +104,7 @@ function openModal(employee?: Employee): void {
     (form.elements.namedItem("birthday") as HTMLInputElement).value = formatGermanBirthday(employee.birthday);
     (form.elements.namedItem("email") as HTMLInputElement).value = employee.email;
     (form.elements.namedItem("department") as HTMLSelectElement).value = employee.department;
-(form.elements.namedItem("address") as HTMLInputElement).value = employee.address ?? "";
+    (form.elements.namedItem("address") as HTMLInputElement).value = employee.address ?? "";
   }
 
   modal.classList.add("is-open");
