@@ -1,4 +1,4 @@
-name: Manual JUnit Validation (BE-POS-006)
+name: 01 · TESTING — JUnit Validation (BE-POS-006)
 
 on:
   workflow_dispatch:
