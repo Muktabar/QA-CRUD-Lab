@@ -296,6 +296,38 @@ jobs:
         with:
           path: public-site
 
+      - name: Wait for GitHub Pages artifact to become available
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const maxAttempts = 8;
+            const delayMs = 5000;
+
+            for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+              const { data } = await github.rest.actions.listWorkflowRunArtifacts({
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                run_id: context.runId,
+                per_page: 100,
+              });
+
+              const pagesArtifact = data.artifacts.find(
+                (artifact) => artifact.name === "github-pages" && !artifact.expired
+              );
+
+              if (pagesArtifact) {
+                core.info(`Found github-pages artifact (ID: ${pagesArtifact.id}) on attempt ${attempt}.`);
+                return;
+              }
+
+              core.info(`github-pages artifact not visible yet (attempt ${attempt}/${maxAttempts}).`);
+              if (attempt < maxAttempts) {
+                await new Promise((resolve) => setTimeout(resolve, delayMs));
+              }
+            }
+
+            core.setFailed(`github-pages artifact was not available after ${maxAttempts} attempts.`);
+
       - name: Deploy to GitHub Pages
         id: deployment
         uses: actions/deploy-pages@v4
