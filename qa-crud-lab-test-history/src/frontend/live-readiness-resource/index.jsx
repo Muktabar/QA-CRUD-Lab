@@ -315,40 +315,63 @@ function App() {
         <>
           <SectionMessage appearance={report.readiness === 'READY' ? 'success' : 'warning'}>
             <Stack space="space.100">
-              <Heading as="h2">{report.readiness}</Heading>
+              <Inline alignBlock="center" space="space.100">
+                <Heading as="h2">{report.readiness}</Heading>
+                <Lozenge appearance={report.readiness === 'READY' ? 'success' : 'removed'}>
+                  {report.readiness === 'READY' ? 'Release evidence complete' : 'Action required'}
+                </Lozenge>
+              </Inline>
               <Text>
-                Conservative MVP rule: every in-scope Test Case must have a
-                passing TEST execution within the last {FRESHNESS_DAYS} days.
-                Failed, errored, missing or stale evidence prevents a READY result.
+                Every in-scope Test Case needs a passing TEST execution within
+                the last {FRESHNESS_DAYS} days. Failed, errored, missing or stale
+                evidence prevents a READY result.
               </Text>
             </Stack>
           </SectionMessage>
 
-          <Inline space="space.200" alignBlock="center">
-            <Lozenge appearance="success">{report.counts.passed} Passed</Lozenge>
-            <Lozenge appearance="removed">{report.counts.failed} Failed</Lozenge>
-            <Lozenge appearance="removed">{report.counts.errors} Errors</Lozenge>
-            <Lozenge appearance="default">{report.counts.missing} Missing</Lozenge>
-            <Lozenge appearance="moved">{report.counts.stale} Stale</Lozenge>
-          </Inline>
-
-          <Inline space="space.200" alignBlock="center">
+          <Stack space="space.150">
+            <Heading as="h2">Quality overview</Heading>
+            <Inline space="space.300" alignBlock="start" spread="space-between">
+              <Stack space="space.050"><Heading as="h2">{report.counts.passed}</Heading><Lozenge appearance="success">Passed</Lozenge></Stack>
+              <Stack space="space.050"><Heading as="h2">{report.counts.failed}</Heading><Lozenge appearance="removed">Failed</Lozenge></Stack>
+              <Stack space="space.050"><Heading as="h2">{report.counts.errors}</Heading><Lozenge appearance="removed">Errors</Lozenge></Stack>
+              <Stack space="space.050"><Heading as="h2">{report.counts.missing}</Heading><Lozenge appearance="default">Missing</Lozenge></Stack>
+              <Stack space="space.050"><Heading as="h2">{report.counts.stale}</Heading><Lozenge appearance="moved">Stale</Lozenge></Stack>
+              <Stack space="space.050"><Heading as="h2">{report.counts.openBugLinks}</Heading><Lozenge appearance="default">Open Bugs</Lozenge></Stack>
+            </Inline>
             <Text>
-              Scope: {report.counts.total} Test Cases · {report.excludedCount} opt-in /
+              These are evidence indicators, not mutually exclusive buckets:
+              stale results can also be failed or errored. Open Bugs are shown
+              separately and do not currently block readiness.
+            </Text>
+          </Stack>
+
+          <Stack space="space.100">
+            <Heading as="h2">Latest execution</Heading>
+            {report.latestWorkflow ? (
+              <>
+                <Inline space="space.200" alignBlock="center">
+                  <Text>Workflow: {report.latestWorkflow.workflowName || report.latestWorkflow.workflowType}</Text>
+                  <Text>Result: {report.latestWorkflow.workflowStatus || 'Unknown'}</Text>
+                  <Text>Started: {formatDate(report.latestWorkflow.startedAt)}</Text>
+                </Inline>
+                <Inline space="space.200" alignBlock="center">
+                  {report.latestWorkflow.reportUrl && <Link href={report.latestWorkflow.reportUrl} openNewTab>Latest Playwright HTML report</Link>}
+                  {report.latestWorkflow.runUrl && <Link href={report.latestWorkflow.runUrl} openNewTab>GitHub Actions run</Link>}
+                </Inline>
+              </>
+            ) : <Text>No eligible TEST workflow execution has been recorded yet.</Text>}
+          </Stack>
+
+          <Stack space="space.050">
+            <Heading as="h2">Scope and exclusions</Heading>
+            <Text>
+              {report.counts.total} in-scope Test Cases · {report.excludedCount} opt-in /
               infrastructure excluded · {report.supersededCount} duplicate /
               superseded excluded · {report.counts.openBugLinks} distinct open linked Bugs
             </Text>
-            {report.latestWorkflow?.reportUrl && (
-              <Link href={report.latestWorkflow.reportUrl} openNewTab>
-                Latest Playwright report
-              </Link>
-            )}
-            {report.latestWorkflow?.runUrl && (
-              <Link href={report.latestWorkflow.runUrl} openNewTab>
-                Latest GitHub Actions run
-              </Link>
-            )}
-          </Inline>
+            <Text>Freshness threshold: {FRESHNESS_DAYS} days. Generated: {formatDate(generatedAt)}.</Text>
+          </Stack>
 
           <Heading as="h2">Test Case evidence</Heading>
           <DynamicTable
