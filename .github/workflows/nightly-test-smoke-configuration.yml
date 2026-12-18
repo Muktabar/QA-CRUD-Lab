@@ -103,7 +103,6 @@ jobs:
             echo ""
             echo "- Requested action: **${{ inputs.action }}**"
             if [ "${{ inputs.action }}" = "Update cron schedule only" ]; then
-              echo "- Cron expression: `\${{ inputs.cron_expression }}` (UTC)"
             fi
             echo ""
             echo "The schedule is evaluated by GitHub Actions in UTC. Scheduled runs may take some time to reflect a newly committed cron expression."
