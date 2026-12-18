@@ -1,6 +1,16 @@
 name: Generate workspace lockfile (Linux validation)
 
 on:
+  push:
+    branches:
+      - chore/npm-workspaces-vercel-monorepo
+    paths:
+      - '.github/workflows/generate-workspace-lockfile.yml'
+      - 'package.json'
+      - 'frontend/package.json'
+      - 'backend/package.json'
+      - 'tests/package.json'
+      - 'qa-crud-lab-test-history/package.json'
   workflow_dispatch:
 
 permissions:
