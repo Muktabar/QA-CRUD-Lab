@@ -151,6 +151,10 @@ function App() {
   const [truncated, setTruncated] = useState(false);
   const [searchTerm, setSearchTerm] = useState('');
   const [activeFilter, setActiveFilter] = useState('ALL');
+  const [layerFilter, setLayerFilter] = useState('');
+  const [resultFilter, setResultFilter] = useState('');
+  const [evidenceSortKey, setEvidenceSortKey] = useState('executed');
+  const [evidenceSortOrder, setEvidenceSortOrder] = useState('DESC');
   const [expandedStatus, setExpandedStatus] = useState('');
   const [publishingReadinessReport, setPublishingReadinessReport] = useState(false);
   const [publishReadinessError, setPublishReadinessError] = useState('');
@@ -370,16 +374,32 @@ function App() {
     });
   }, [report]);
 
+  const layerFilterOptions = useMemo(() => [
+    { label: 'All layers', value: '' },
+    ...[...new Set(report.rows.map((row) => String(row.layer || 'Unknown').trim() || 'Unknown'))]
+      .sort((a, b) => a.localeCompare(b))
+      .map((layer) => ({ label: layer, value: layer })),
+  ], [report.rows]);
+
+  const resultFilterOptions = useMemo(() => [
+    { label: 'All results', value: '' },
+    ...[...new Set(report.rows.map((row) =>
+      row.stale && row.status !== 'NOT EXECUTED' ? 'STALE' : row.status
+    ))]
+      .sort((a, b) => a.localeCompare(b))
+      .map((result) => ({ label: result, value: result })),
+  ], [report.rows]);
+
   const filteredRows = useMemo(() => {
     const query = searchTerm.trim().toLocaleLowerCase();
-    return report.rows.filter((row) => {
+    const matchingRows = report.rows.filter((row) => {
       const searchableValues = [
         row.testId, row.key, row.summary,
         ...row.stories.flatMap((story) => [story.key, story.summary]),
       ];
       const matchesSearch = !query || searchableValues
         .some((value) => String(value ?? '').toLocaleLowerCase().includes(query));
-      const matchesFilter = (() => {
+      const matchesMetricFilter = (() => {
         switch (activeFilter) {
           case 'PASSED': return row.status === 'PASSED' && !row.stale;
           case 'FAILED': return row.status === 'FAILED';
@@ -390,9 +410,36 @@ function App() {
           default: return true;
         }
       })();
-      return matchesSearch && matchesFilter;
+      const normalizedLayer = String(row.layer || 'Unknown').trim() || 'Unknown';
+      const displayResult = row.stale && row.status !== 'NOT EXECUTED' ? 'STALE' : row.status;
+      return matchesSearch
+        && matchesMetricFilter
+        && (!layerFilter || normalizedLayer === layerFilter)
+        && (!resultFilter || displayResult === resultFilter);
     });
-  }, [report.rows, searchTerm, activeFilter]);
+
+    const getSortValue = (row) => {
+      switch (evidenceSortKey) {
+        case 'stories':
+          return row.stories.map((story) => story.key + ' ' + story.summary).join(' | ').toLocaleLowerCase();
+        case 'bugs':
+          return row.bugs.length;
+        case 'executed':
+        default:
+          return row.executedAt ? new Date(row.executedAt).getTime() : 0;
+      }
+    };
+
+    return [...matchingRows].sort((a, b) => {
+      const left = getSortValue(a);
+      const right = getSortValue(b);
+      const comparison = typeof left === 'number' && typeof right === 'number'
+        ? left - right
+        : String(left).localeCompare(String(right), undefined, { numeric: true, sensitivity: 'base' });
+      if (comparison !== 0) return evidenceSortOrder === 'ASC' ? comparison : -comparison;
+      return String(a.key).localeCompare(String(b.key), undefined, { numeric: true });
+    });
+  }, [report.rows, searchTerm, activeFilter, layerFilter, resultFilter, evidenceSortKey, evidenceSortOrder]);
 
   if (loading) {
     return (
@@ -869,20 +916,53 @@ function App() {
               onChange={(event) => setSearchTerm(event.target.value)}
             />
             <Inline alignBlock="center" space="space.100">
+              <Select
+                appearance="default"
+                spacing="compact"
+                aria-label="Filter by layer"
+                placeholder="Filter layer"
+                options={layerFilterOptions}
+                value={layerFilterOptions.find((option) => option.value === layerFilter) ?? layerFilterOptions[0]}
+                onChange={(option) => setLayerFilter(option?.value ?? '')}
+              />
+              <Select
+                appearance="default"
+                spacing="compact"
+                aria-label="Filter by latest TEST result"
+                placeholder="Filter latest TEST result"
+                options={resultFilterOptions}
+                value={resultFilterOptions.find((option) => option.value === resultFilter) ?? resultFilterOptions[0]}
+                onChange={(option) => setResultFilter(option?.value ?? '')}
+              />
+            </Inline>
+            <Inline alignBlock="center" space="space.100">
               <Text>{filteredRows.length} of {report.rows.length} Test Cases shown</Text>
               {activeFilter !== 'ALL' && <Lozenge appearance="inprogress">{activeFilter}</Lozenge>}
-              {(activeFilter !== 'ALL' || searchTerm) && <Button appearance="subtle" onClick={() => { setActiveFilter('ALL'); setSearchTerm(''); }}>Clear filters</Button>}
+              {(activeFilter !== 'ALL' || searchTerm || layerFilter || resultFilter) && (
+                <Button appearance="subtle" onClick={() => {
+                  setActiveFilter('ALL');
+                  setSearchTerm('');
+                  setLayerFilter('');
+                  setResultFilter('');
+                }}>Clear filters</Button>
+              )}
             </Inline>
           </Stack>
           <DynamicTable
+            sortKey={evidenceSortKey}
+            sortOrder={evidenceSortOrder}
+            onSort={(sortKey, sortOrder) => {
+              setEvidenceSortKey(sortKey);
+              setEvidenceSortOrder(sortOrder);
+            }}
             head={{
               cells: [
-                { key: 'stories', content: 'User Stories' },
+                { key: 'stories', content: 'User Stories', isSortable: true },
                 { key: 'test', content: 'Test Case' },
                 { key: 'layer', content: 'Layer' },
                 { key: 'result', content: 'Latest TEST result' },
-                { key: 'executed', content: 'Executed' },
-                { key: 'bugs', content: 'Open Bugs' },
+                { key: 'executed', content: 'Executed', isSortable: true },
+                { key: 'bugs', content: 'Open Bugs', isSortable: true },
               ],
             }}
             rows={filteredRows.map((row) => {
