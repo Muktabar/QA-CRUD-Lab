@@ -153,8 +153,8 @@ function App() {
   const [activeFilter, setActiveFilter] = useState('ALL');
   const [layerFilter, setLayerFilter] = useState('');
   const [resultFilter, setResultFilter] = useState('');
-  const [evidenceSortKey, setEvidenceSortKey] = useState('executed');
-  const [evidenceSortOrder, setEvidenceSortOrder] = useState('DESC');
+  const [evidenceSortKey, setEvidenceSortKey] = useState(null);
+  const [evidenceSortOrder, setEvidenceSortOrder] = useState(null);
   const [expandedStatus, setExpandedStatus] = useState('');
   const [publishingReadinessReport, setPublishingReadinessReport] = useState(false);
   const [publishReadinessError, setPublishReadinessError] = useState('');
@@ -390,6 +390,34 @@ function App() {
       .map((result) => ({ label: result, value: result })),
   ], [report.rows]);
 
+  const handleEvidenceSort = useCallback((sortKey) => {
+    if (evidenceSortKey !== sortKey) {
+      setEvidenceSortKey(sortKey);
+      setEvidenceSortOrder('ASC');
+      return;
+    }
+
+    if (evidenceSortOrder === null) {
+      setEvidenceSortOrder('ASC');
+    } else if (evidenceSortOrder === 'ASC') {
+      setEvidenceSortOrder('DESC');
+    } else {
+      setEvidenceSortKey(null);
+      setEvidenceSortOrder(null);
+    }
+  }, [evidenceSortKey, evidenceSortOrder]);
+
+  const getEvidenceSortLabel = (label, sortKey) => {
+    const indicator = evidenceSortKey !== sortKey
+      ? '↕'
+      : evidenceSortOrder === 'ASC' ? '↑' : '↓';
+    return (
+      <Button appearance="subtle" spacing="compact" onClick={() => handleEvidenceSort(sortKey)}>
+        {label} {indicator}
+      </Button>
+    );
+  };
+
   const filteredRows = useMemo(() => {
     const query = searchTerm.trim().toLocaleLowerCase();
     const matchingRows = report.rows.filter((row) => {
@@ -418,6 +446,8 @@ function App() {
         && (!resultFilter || displayResult === resultFilter);
     });
 
+    if (!evidenceSortKey || !evidenceSortOrder) return matchingRows;
+
     const getSortValue = (row) => {
       switch (evidenceSortKey) {
         case 'stories':
@@ -425,19 +455,24 @@ function App() {
         case 'bugs':
           return row.bugs.length;
         case 'executed':
+          return row.executedAt ? new Date(row.executedAt).getTime() : null;
         default:
-          return row.executedAt ? new Date(row.executedAt).getTime() : 0;
+          return null;
       }
     };
 
     return [...matchingRows].sort((a, b) => {
       const left = getSortValue(a);
       const right = getSortValue(b);
+      // Keep rows without an execution date at the bottom in either direction.
+      if (left === null || right === null) {
+        if (left === right) return 0;
+        return left === null ? 1 : -1;
+      }
       const comparison = typeof left === 'number' && typeof right === 'number'
         ? left - right
         : String(left).localeCompare(String(right), undefined, { numeric: true, sensitivity: 'base' });
-      if (comparison !== 0) return evidenceSortOrder === 'ASC' ? comparison : -comparison;
-      return String(a.key).localeCompare(String(b.key), undefined, { numeric: true });
+      return evidenceSortOrder === 'ASC' ? comparison : -comparison;
     });
   }, [report.rows, searchTerm, activeFilter, layerFilter, resultFilter, evidenceSortKey, evidenceSortOrder]);
 
@@ -915,25 +950,27 @@ function App() {
               value={searchTerm}
               onChange={(event) => setSearchTerm(event.target.value)}
             />
-            <Inline alignBlock="center" space="space.100">
-              <Select
-                appearance="default"
-                spacing="compact"
-                aria-label="Filter by layer"
-                placeholder="Filter layer"
-                options={layerFilterOptions}
-                value={layerFilterOptions.find((option) => option.value === layerFilter) ?? layerFilterOptions[0]}
-                onChange={(option) => setLayerFilter(option?.value ?? '')}
-              />
-              <Select
-                appearance="default"
-                spacing="compact"
-                aria-label="Filter by latest TEST result"
-                placeholder="Filter latest TEST result"
-                options={resultFilterOptions}
-                value={resultFilterOptions.find((option) => option.value === resultFilter) ?? resultFilterOptions[0]}
-                onChange={(option) => setResultFilter(option?.value ?? '')}
-              />
+            <Inline alignBlock="center" space="space.150">
+              <Box xcss={xcss({ width: '220px' })}>
+                <Select
+                  appearance="default"
+                  aria-label="Filter by layer"
+                  placeholder="Filter layer"
+                  options={layerFilterOptions}
+                  value={layerFilterOptions.find((option) => option.value === layerFilter) ?? layerFilterOptions[0]}
+                  onChange={(option) => setLayerFilter(option?.value ?? '')}
+                />
+              </Box>
+              <Box xcss={xcss({ width: '240px' })}>
+                <Select
+                  appearance="default"
+                  aria-label="Filter by latest TEST result"
+                  placeholder="Filter latest TEST result"
+                  options={resultFilterOptions}
+                  value={resultFilterOptions.find((option) => option.value === resultFilter) ?? resultFilterOptions[0]}
+                  onChange={(option) => setResultFilter(option?.value ?? '')}
+                />
+              </Box>
             </Inline>
             <Inline alignBlock="center" space="space.100">
               <Text>{filteredRows.length} of {report.rows.length} Test Cases shown</Text>
@@ -949,20 +986,14 @@ function App() {
             </Inline>
           </Stack>
           <DynamicTable
-            sortKey={evidenceSortKey}
-            sortOrder={evidenceSortOrder}
-            onSort={(sortKey, sortOrder) => {
-              setEvidenceSortKey(sortKey);
-              setEvidenceSortOrder(sortOrder);
-            }}
             head={{
               cells: [
-                { key: 'stories', content: 'User Stories', isSortable: true },
+                { key: 'stories', content: getEvidenceSortLabel('User Stories', 'stories') },
                 { key: 'test', content: 'Test Case' },
                 { key: 'layer', content: 'Layer' },
                 { key: 'result', content: 'Latest TEST result' },
-                { key: 'executed', content: 'Executed', isSortable: true },
-                { key: 'bugs', content: 'Open Bugs', isSortable: true },
+                { key: 'executed', content: getEvidenceSortLabel('Executed', 'executed') },
+                { key: 'bugs', content: getEvidenceSortLabel('Open Bugs', 'bugs') },
               ],
             }}
             rows={filteredRows.map((row) => {
