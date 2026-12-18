@@ -57,11 +57,18 @@ export function generateReadinessHtmlReport(report, options = {}) {
       escapeHtml(exception.reason || 'Reason not supplied') + '</td><td>' + bugList + '</td><td>' +
       escapeHtml(formatDate(exception.createdAt)) + '</td></tr>';
   }).join('');
+  const layers = [...new Set(report.rows.map((row) => row.layer || 'Unknown'))].sort();
+  const layerOptions = layers.map((layer) => '<option value="' + escapeHtml(layer) + '">' + escapeHtml(layer) + '</option>').join('');
   const evidenceRows = report.rows.map((row) => {
     const bugs = (row.bugs || []).map((bug) => link(bug.url, bug.key)).join(', ') || '—';
-    return '<tr><td>' + link(row.jiraUrl, row.testId || row.key) + '<br><span class="muted">' + escapeHtml(row.summary) +
+    const status = row.status || 'NOT EXECUTED';
+    const freshness = status === 'NOT EXECUTED' ? 'missing' : row.stale ? 'stale' : 'fresh';
+    const searchText = [row.testId, row.key, row.summary, row.jiraUrl, ...(row.bugs || []).map((bug) => bug.key)].join(' ');
+    return '<tr data-search="' + escapeHtml(searchText.toLowerCase()) + '" data-layer="' + escapeHtml(row.layer || 'Unknown') +
+      '" data-status="' + escapeHtml(status) + '" data-freshness="' + freshness + '"><td>' +
+      link(row.jiraUrl, row.testId || row.key) + '<br><span class="muted">' + escapeHtml(row.summary) +
       '</span></td><td>' + escapeHtml(row.layer || 'Unknown') + '</td><td><span class="pill ' +
-      (row.stale ? 'amber' : row.status === 'PASSED' ? 'green' : row.status === 'FAILED' || row.status === 'ERROR' ? 'red' : 'grey') +
+      (row.stale ? 'amber' : status === 'PASSED' ? 'green' : status === 'FAILED' || status === 'ERROR' ? 'red' : 'grey') +
       '">' + escapeHtml(resultLabel(row)) + '</span></td><td>' + escapeHtml(formatDate(row.executedAt)) +
       '</td><td>' + bugs + '</td></tr>';
   }).join('');
@@ -95,7 +102,13 @@ h1{font-size:30px;line-height:1.15;letter-spacing:-.03em;margin:28px 0 6px}h2{fo
 .hole{width:94px;height:94px;border-radius:50%;background:#fff;display:grid;place-content:center;text-align:center}.hole b{font-size:27px;line-height:1.1}.hole span{font-size:11px;color:var(--muted)}
 .legend{display:grid;gap:8px;font-size:12px;color:var(--muted)}.legend span{display:flex;align-items:center;gap:8px}.dot{width:9px;height:9px;border-radius:50%}
 table{width:100%;border-collapse:collapse;min-width:650px;font-size:12px}th,td{text-align:left;vertical-align:top;padding:10px;border-bottom:1px solid var(--line)}th{background:#f8f9fb;color:var(--muted);font-weight:700}
-.table-wrap{overflow-x:auto}.pill{display:inline-block;padding:3px 8px;border-radius:999px;font-size:11px;font-weight:700}.green{color:#08744e;background:#e5f6ef}.red{color:#a52b39;background:#fdebed}.amber{color:#89530d;background:#ffedc9}.grey{color:#586476;background:#edf0f4}
+.table-wrap{overflow-x:auto}.evidence-filters{display:grid;grid-template-columns:minmax(220px,2fr) repeat(3,minmax(135px,1fr)) auto;gap:10px;align-items:end;margin-bottom:14px}
+.filter-field{display:grid;gap:5px;color:var(--muted);font-size:11px;font-weight:700}.filter-field input,.filter-field select{width:100%;min-width:0;height:38px;padding:0 10px;border:1px solid var(--line);border-radius:7px;background:#fff;color:var(--ink);font:inherit;font-size:12px}
+.reset-filters{height:38px;padding:0 12px;border:1px solid var(--line);border-radius:7px;background:#fff;color:var(--blue);font:inherit;font-size:12px;font-weight:700;cursor:pointer}.reset-filters:hover{background:#f5f8ff}
+.filter-summary{margin:0 0 8px;color:var(--muted);font-size:11px}.no-results{text-align:center;color:var(--muted);padding:22px}
+@media(max-width:850px){.evidence-filters{grid-template-columns:repeat(2,minmax(0,1fr))}.filter-field:first-child{grid-column:1/-1}}
+@media(max-width:430px){.evidence-filters{grid-template-columns:1fr}.filter-field:first-child{grid-column:auto}}
+.pill{display:inline-block;padding:3px 8px;border-radius:999px;font-size:11px;font-weight:700}.green{color:#08744e;background:#e5f6ef}.red{color:#a52b39;background:#fdebed}.amber{color:#89530d;background:#ffedc9}.grey{color:#586476;background:#edf0f4}
 .meta-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}.meta-grid div{background:#f8f9fb;padding:12px;border-radius:8px}.meta-grid span{display:block;color:var(--muted);font-size:11px}.meta-grid b{display:block;margin-top:4px}
 a{color:var(--blue);text-decoration:none}a:hover{text-decoration:underline}.links{display:flex;gap:18px;margin-top:14px}
 ul{margin:0;padding-left:20px}.foot{border-top:1px solid var(--line);margin-top:28px;padding-top:14px;color:var(--muted);font-size:11px}
@@ -119,13 +132,61 @@ ${report.exceptionCount ? '<p class="muted">Manually excluded Test Cases are lis
 <section class="section"><h2>Exception details</h2><div class="panel table-wrap"><table><thead><tr><th>Test Case</th><th>Reason</th><th>Related open defects</th><th>Added</th></tr></thead><tbody>
 ${exceptionDetails || '<tr><td colspan="4">No active exceptions.</td></tr>'}</tbody></table></div></section>
 <section class="section"><h2>Latest eligible execution</h2><div class="panel">${workflowBlock}</div></section>
-<section class="section"><h2>Test Case evidence</h2><div class="panel table-wrap"><table><thead><tr><th>Test Case</th><th>Layer</th><th>Latest result</th><th>Executed</th><th>Open Bugs</th></tr></thead><tbody>
-${evidenceRows || '<tr><td colspan="5">No in-scope Test Cases.</td></tr>'}</tbody></table></div></section>
+<section class="section"><h2>Test Case evidence</h2><div class="panel">
+<div class="evidence-filters" role="search" aria-label="Filter Test Case evidence">
+<label class="filter-field">Search Test Cases<input id="evidence-search" type="search" placeholder="Search by name, ID, or Jira key..." autocomplete="off"></label>
+<label class="filter-field">Layer<select id="evidence-layer"><option value="">All layers</option>${layerOptions}</select></label>
+<label class="filter-field">Latest result<select id="evidence-status"><option value="">All results</option><option value="PASSED">Passed</option><option value="FAILED">Failed</option><option value="ERROR">Error</option><option value="NOT EXECUTED">Not executed</option></select></label>
+<label class="filter-field">Freshness<select id="evidence-freshness"><option value="">All freshness</option><option value="fresh">Fresh</option><option value="stale">Stale</option><option value="missing">Missing</option></select></label>
+<button class="reset-filters" id="evidence-reset" type="button">Reset filters</button>
+</div>
+<p class="filter-summary" id="evidence-count" aria-live="polite">${report.rows.length} of ${report.rows.length} Test Cases shown</p>
+<div class="table-wrap"><table><thead><tr><th>Test Case</th><th>Layer</th><th>Latest result</th><th>Executed</th><th>Open Bugs</th></tr></thead><tbody id="evidence-body">
+${evidenceRows || '<tr><td colspan="5">No in-scope Test Cases.</td></tr>'}
+<tr id="evidence-no-results" class="no-results" hidden><td colspan="5">No Test Cases match the selected filters.</td></tr></tbody></table></div></div></section>
 <section class="section"><h2>Scope and methodology</h2><div class="panel"><ul>
 <li>Eligible evidence: TEST Smoke, TEST Regression and Single Test workflows.</li><li>Production Smoke and local infrastructure runs are excluded.</li>
 <li>Evidence older than ${escapeHtml(freshnessDays)} days is stale.</li><li>Failed, errored, missing or stale evidence prevents READY.</li>
 <li>Manually excepted Test Cases are excluded from readiness and reported separately.</li><li>Open Bug links are informational; they do not automatically block readiness.</li>
 </ul><p class="muted" style="margin-top:12px">${counts.total ?? report.rows.length} evaluated Test Cases · ${report.exceptionCount || 0} exception-excluded · ${report.excludedCount || 0} opt-in / infrastructure excluded · ${report.supersededCount || 0} superseded excluded</p></div></section>
 <footer class="foot">Generated from the shared QA readiness model. This report reflects the supplied evidence at the generation time; it is not an immutable Release Snapshot.</footer>
-</main></body></html>`;
+</main>
+<script>
+(() => {
+  const search = document.getElementById('evidence-search');
+  const layer = document.getElementById('evidence-layer');
+  const status = document.getElementById('evidence-status');
+  const freshness = document.getElementById('evidence-freshness');
+  const reset = document.getElementById('evidence-reset');
+  const count = document.getElementById('evidence-count');
+  const noResults = document.getElementById('evidence-no-results');
+  const rows = [...document.querySelectorAll('#evidence-body tr[data-search]')];
+  const applyFilters = () => {
+    const query = search.value.trim().toLocaleLowerCase();
+    let visible = 0;
+    rows.forEach((row) => {
+      const matches = (!query || row.dataset.search.includes(query)) &&
+        (!layer.value || row.dataset.layer === layer.value) &&
+        (!status.value || row.dataset.status === status.value) &&
+        (!freshness.value || row.dataset.freshness === freshness.value);
+      row.hidden = !matches;
+      if (matches) visible += 1;
+    });
+    noResults.hidden = visible !== 0;
+    count.textContent = visible + ' of ' + rows.length + ' Test Cases shown';
+  };
+  [search, layer, status, freshness].forEach((control) => {
+    control.addEventListener(control === search ? 'input' : 'change', applyFilters);
+  });
+  reset.addEventListener('click', () => {
+    search.value = '';
+    layer.value = '';
+    status.value = '';
+    freshness.value = '';
+    applyFilters();
+    search.focus();
+  });
+})();
+</script>
+</body></html>`;
 }
