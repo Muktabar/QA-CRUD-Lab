@@ -50,12 +50,86 @@ jobs:
             cp -a report-history/readiness/. public-site/readiness/
           fi
 
-      - name: Download report artifact from the completed test run
-        uses: actions/download-artifact@v4
-        with:
-          github-token: ${{ secrets.GITHUB_TOKEN }}
-          run-id: ${{ github.event.workflow_run.id }}
-          path: downloaded-artifacts
+      - name: Download the newest non-empty Playwright report artifact
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          SOURCE_RUN_ID: ${{ github.event.workflow_run.id }}
+        run: |
+          python - <<'PY'
+          import json
+          import os
+          import pathlib
+          import shutil
+          import urllib.request
+          import zipfile
+          import xml.etree.ElementTree as ET
+
+          repository = os.environ["GITHUB_REPOSITORY"]
+          run_id = os.environ["SOURCE_RUN_ID"]
+          token = os.environ["GH_TOKEN"]
+          api = f"https://api.github.com/repos/{repository}/actions/runs/{run_id}/artifacts"
+          request = urllib.request.Request(api, headers={
+              "Accept": "application/vnd.github+json",
+              "Authorization": f"Bearer {token}",
+              "X-GitHub-Api-Version": "2022-11-28",
+          })
+          with urllib.request.urlopen(request) as response:
+              artifacts = json.load(response).get("artifacts", [])
+
+          expected_suffix = f"-{run_id}"
+          candidates = sorted(
+              (item for item in artifacts
+               if not item.get("expired") and item.get("name", "").startswith("playwright-")
+               and item.get("name", "").endswith(expected_suffix)),
+              key=lambda item: item.get("created_at", ""),
+              reverse=True,
+          )
+          if not candidates:
+              raise SystemExit(f"No unexpired Playwright report artifacts found for run {run_id}.")
+
+          root = pathlib.Path("downloaded-artifacts")
+          if root.exists():
+              shutil.rmtree(root)
+          root.mkdir(parents=True)
+
+          selected = None
+          for artifact in candidates:
+              artifact_request = urllib.request.Request(
+                  artifact["archive_download_url"],
+                  headers={"Authorization": f"Bearer {token}", "Accept": "application/vnd.github+json"},
+              )
+              try:
+                  with urllib.request.urlopen(artifact_request) as response:
+                      archive_path = root / f"{artifact['id']}.zip"
+                      archive_path.write_bytes(response.read())
+                  with zipfile.ZipFile(archive_path) as archive:
+                      names = archive.namelist()
+                      junit_names = [name for name in names if name.endswith("junit.xml")]
+                      report_indexes = [
+                          name for name in names
+                          if name.endswith("index.html")
+                          and pathlib.PurePosixPath(name).parent.name.startswith("playwright-report")
+                      ]
+                      if len(junit_names) != 1 or len(report_indexes) != 1:
+                          print(f"Skipping artifact {artifact['id']}: missing/ambiguous JUnit or HTML report.")
+                          continue
+                      xml_root = ET.fromstring(archive.read(junit_names[0]))
+                      test_count = len(list(xml_root.iter("testcase")))
+                      if test_count == 0:
+                          print(f"Skipping artifact {artifact['id']}: JUnit contains zero test cases.")
+                          continue
+                      selected_dir = root / "selected"
+                      selected_dir.mkdir()
+                      archive.extractall(selected_dir)
+                      selected = artifact
+                      print(f"Selected artifact {artifact['id']} ({artifact['name']}) with {test_count} test cases.")
+                      break
+              except (OSError, zipfile.BadZipFile, ET.ParseError) as error:
+                  print(f"Skipping unreadable artifact {artifact['id']}: {error}")
+
+          if selected is None:
+              raise SystemExit("No Playwright artifact contained a non-empty JUnit report and HTML report.")
+          PY
 
       - name: Build sanitized public HTML summary
         env:
