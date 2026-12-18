@@ -199,7 +199,9 @@ resolver.define('publishLiveReadinessReport', async (req) => {
     { headers }
   );
   if (!workflowResponse.ok) {
-    throw new Error('The GitHub Pages readiness workflow is not available on main yet. Merge the implementation PR before publishing.');
+    const details = await workflowResponse.text();
+    console.error('GitHub readiness workflow lookup failed:', workflowResponse.status, details.slice(0, 500));
+    throw new Error('GitHub workflow lookup failed (HTTP ' + workflowResponse.status + '). Check the Forge app log for the GitHub API response details.');
   }
 
   const contentUrl = apiBase + '/contents/' + READINESS_REPORT_PATH +
