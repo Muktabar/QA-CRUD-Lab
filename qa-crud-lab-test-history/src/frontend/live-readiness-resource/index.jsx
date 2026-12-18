@@ -503,18 +503,28 @@ function App() {
 
       {!error && (
         <>
-          <SectionMessage appearance={report.readiness === 'READY' ? 'success' : 'warning'}>
+          <SectionMessage appearance={report.readiness !== 'READY' ? 'warning' : report.exceptionCount > 0 ? 'warning' : 'success'}>
             <Stack space="space.100">
               <Inline alignBlock="center" space="space.100">
-                <Heading as="h2">{report.readiness}</Heading>
-                <Lozenge appearance={report.readiness === 'READY' ? 'success' : 'removed'}>
-                  {report.readiness === 'READY' ? 'Release evidence complete' : 'Action required'}
+                <Heading as="h2">
+                  {report.readiness === 'READY' && report.exceptionCount > 0
+                    ? 'READY WITH EXCEPTIONS'
+                    : report.readiness}
+                </Heading>
+                <Lozenge appearance={report.readiness !== 'READY' ? 'removed' : report.exceptionCount > 0 ? 'inprogress' : 'success'}>
+                  {report.readiness !== 'READY'
+                    ? 'Action required'
+                    : report.exceptionCount > 0
+                      ? report.exceptionCount + ' excluded Test Cases'
+                      : 'Release evidence complete'}
                 </Lozenge>
               </Inline>
               <Text>
-                Every in-scope Test Case needs a passing TEST execution within
+                Every evaluated Test Case needs a passing TEST execution within
                 the last {FRESHNESS_DAYS} days. Failed, errored, missing or stale
-                evidence prevents a READY result.
+                evidence prevents a READY result. {report.exceptionCount > 0
+                  ? report.exceptionCount + ' manually excepted Test Cases are excluded from this calculation; review them before sign-off.'
+                  : ''}
               </Text>
             </Stack>
           </SectionMessage>
@@ -569,7 +579,7 @@ function App() {
             <Inline alignBlock="stretch" space="space.200">
               <Box xcss={distributionPanelStyle}>
                 <Stack space="space.150">
-                  <Inline alignBlock="center" space="space.200">
+                  <Inline alignBlock="center" spread="space-around" space="space.200">
                     <Box xcss={chartContainerStyle}>
                       <DonutChart
                         data={executionBreakdown.map((item) => ({
