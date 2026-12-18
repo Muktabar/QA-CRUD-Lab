@@ -70,6 +70,80 @@ resolver.define('getWorkflowExecutions', async (req) => {
   return { projectKey, records };
 });
 
+const EXCEPTION_PREFIX = 'live-readiness-exception#QACR#';
+
+resolver.define('getLiveReadinessExceptions', async (req) => {
+  const projectKey = req.context?.extension?.project?.key;
+  if (projectKey !== 'QACR') {
+    throw new Error('Invalid or missing Jira project context.');
+  }
+
+  const result = await kvs.query()
+    .where('key', WhereConditions.beginsWith(EXCEPTION_PREFIX))
+    .limit(100)
+    .getMany();
+
+  return {
+    exceptions: result.results.map((item) => item.value)
+      .sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt)),
+  };
+});
+
+resolver.define('addLiveReadinessException', async (req) => {
+  const projectKey = req.context?.extension?.project?.key;
+  if (projectKey !== 'QACR') {
+    throw new Error('Invalid or missing Jira project context.');
+  }
+
+  const issueKey = String(req.payload?.issueKey ?? '').trim().toUpperCase();
+  const reason = String(req.payload?.reason ?? '').trim();
+
+  if (!/^QACR-\d+$/.test(issueKey)) {
+    throw new Error('Select a valid QACR Test Case.');
+  }
+  if (reason.length < 5 || reason.length > 1000) {
+    throw new Error('The exception reason must contain between 5 and 1,000 characters.');
+  }
+
+  const key = EXCEPTION_PREFIX + issueKey;
+  const existing = await kvs.get(key);
+  if (existing !== undefined) {
+    throw new Error('An active exception already exists for ' + issueKey + '.');
+  }
+
+  const record = {
+    id: key,
+    issueKey,
+    reason,
+    createdAt: new Date().toISOString(),
+    createdBy: req.context?.accountId ?? 'Unknown Jira user',
+  };
+
+  await kvs.set(key, record, { keyPolicy: 'FAIL_IF_EXISTS' });
+  return { exception: record };
+});
+
+resolver.define('removeLiveReadinessException', async (req) => {
+  const projectKey = req.context?.extension?.project?.key;
+  if (projectKey !== 'QACR') {
+    throw new Error('Invalid or missing Jira project context.');
+  }
+
+  const issueKey = String(req.payload?.issueKey ?? '').trim().toUpperCase();
+  if (!/^QACR-\d+$/.test(issueKey)) {
+    throw new Error('Invalid Test Case key.');
+  }
+
+  const key = EXCEPTION_PREFIX + issueKey;
+  const existing = await kvs.get(key);
+  if (existing === undefined) {
+    throw new Error('No active exception exists for ' + issueKey + '.');
+  }
+
+  await kvs.delete(key);
+  return { issueKey, removed: true };
+});
+
 resolver.define('getLiveReadinessExecutions', async (req) => {
   const projectKey = req.context?.extension?.project?.key;
   if (projectKey !== 'QACR') {
