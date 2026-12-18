@@ -49,6 +49,24 @@ function getLinkedBugs(issue, jiraBaseUrl) {
       !['Done', 'Closed', 'Resolved'].includes(bug.status));
 }
 
+function getLinkedStories(issue, jiraBaseUrl) {
+  const links = issue.fields?.issuelinks ?? [];
+  const storiesByKey = new Map();
+
+  for (const link of links) {
+    for (const linked of [link.inwardIssue, link.outwardIssue]) {
+      if (linked?.fields?.issuetype?.name !== 'Story' || !linked.key) continue;
+      storiesByKey.set(linked.key, {
+        key: linked.key,
+        summary: linked.fields?.summary ?? 'Untitled User Story',
+        url: jiraBaseUrl + '/browse/' + linked.key,
+      });
+    }
+  }
+
+  return [...storiesByKey.values()].sort((a, b) => a.key.localeCompare(b.key));
+}
+
 function mapResult(result) {
   switch (result) {
     case 'PASSED': return 'PASSED';
@@ -139,6 +157,7 @@ export function calculateReadinessReport({
       workflowName: evidence?.workflowName ?? '',
       runUrl: evidence?.runUrl ?? '',
       reportUrl: evidence?.reportUrl ?? '',
+      stories: getLinkedStories(issue, jiraBaseUrl),
       bugs: getLinkedBugs(issue, jiraBaseUrl),
       jiraUrl: jiraBaseUrl ? jiraBaseUrl + '/browse/' + issue.key : '',
     };
