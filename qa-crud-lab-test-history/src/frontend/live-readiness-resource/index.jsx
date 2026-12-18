@@ -3,6 +3,10 @@ import { invoke, requestJira } from '@forge/bridge';
 import { calculateReadinessReport } from '../../shared/readiness-model';
 import { generateReadinessHtmlReport } from '../../shared/readiness-html-report.mjs';
 
+// Stable GitHub Pages destinations are available even after the Jira page reloads.
+const READINESS_REPORT_URL = 'https://muktabar.github.io/QA-CRUD-Lab/readiness/live-readiness.html';
+const READINESS_REPORT_HISTORY_URL = 'https://muktabar.github.io/QA-CRUD-Lab/readiness/history/';
+
 import ForgeReconciler, {
   Button,
   Box,
@@ -149,8 +153,6 @@ function App() {
   const [activeFilter, setActiveFilter] = useState('ALL');
   const [expandedStatus, setExpandedStatus] = useState('');
   const [publishingReadinessReport, setPublishingReadinessReport] = useState(false);
-  const [publishedReadinessUrl, setPublishedReadinessUrl] = useState('');
-  const [publishedReadinessHistoryUrl, setPublishedReadinessHistoryUrl] = useState('');
   const [publishReadinessError, setPublishReadinessError] = useState('');
   const [releaseName, setReleaseName] = useState('');
   const [releaseSnapshots, setReleaseSnapshots] = useState([]);
@@ -262,8 +264,6 @@ function App() {
       });
       const result = await invoke('publishLiveReadinessReport', { html });
       if (!result?.url) throw new Error('The publishing service did not return a report URL.');
-      setPublishedReadinessUrl(result.archivedUrl || result.url);
-      setPublishedReadinessHistoryUrl(result.historyUrl || '');
     } catch (err) {
       console.error('Failed to publish Live Readiness HTML report:', err);
       setPublishReadinessError(err?.message || 'Unable to publish the Readiness HTML report.');
@@ -712,10 +712,10 @@ function App() {
             <Text>Generate and publish a standalone HTML report from the current Live Readiness evidence.</Text>
             <Inline alignBlock="center" space="space.100">
               <Button appearance="primary" onClick={publishReadinessReport} isDisabled={publishingReadinessReport || refreshing}>
-                {publishingReadinessReport ? 'Publishing report...' : 'Generate Readiness HTML Report'}
+                {publishingReadinessReport ? 'Publishing report...' : 'Create Readiness HTML Report'}
               </Button>
-              {publishedReadinessUrl && <Link href={publishedReadinessUrl} openNewTab>Open Latest Readiness Report</Link>}
-              {publishedReadinessHistoryUrl && <Link href={publishedReadinessHistoryUrl} openNewTab>Readiness Report History</Link>}
+              <Link href={READINESS_REPORT_URL} openNewTab>Open Latest Readiness Report</Link>
+              <Link href={READINESS_REPORT_HISTORY_URL} openNewTab>Readiness Report History</Link>
             </Inline>
             {publishReadinessError && <SectionMessage appearance="error"><Text>{publishReadinessError}</Text></SectionMessage>}
             <Text color="color.text.subtle">The published report is publicly accessible through this repository's GitHub Pages site.</Text>
