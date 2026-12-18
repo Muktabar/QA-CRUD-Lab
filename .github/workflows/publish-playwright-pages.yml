@@ -5,6 +5,7 @@ on:
     workflows:
       - Manual TEST Smoke
       - Manual TEST Regression
+      - Jira — Run Single Test Case
     types:
       - completed
     branches:
