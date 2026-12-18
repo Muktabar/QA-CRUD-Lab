@@ -71,12 +71,13 @@ const expandedStatusStyle = xcss({
   padding: 'space.150',
   boxShadow: 'elevation.shadow.raised',
 });
-const legendSwatches = {
-  PASSED: xcss({ backgroundColor: '#22A06B', width: '10px', height: '10px', borderRadius: 'radius.small' }),
-  FAILED: xcss({ backgroundColor: '#C9372C', width: '10px', height: '10px', borderRadius: 'radius.small' }),
-  ERROR: xcss({ backgroundColor: '#E2B203', width: '10px', height: '10px', borderRadius: 'radius.small' }),
-  'NOT EXECUTED': xcss({ backgroundColor: '#8590A2', width: '10px', height: '10px', borderRadius: 'radius.small' }),
-};
+const chartContainerStyle = xcss({
+  backgroundColor: 'elevation.surface.raised',
+  borderRadius: 'radius.medium',
+  padding: 'space.100',
+  width: '100%',
+  maxWidth: '420px',
+});
 const executionMetaStyle = xcss({
   backgroundColor: 'elevation.surface.raised',
   borderRadius: 'radius.small',
@@ -195,7 +196,7 @@ function App() {
   const [truncated, setTruncated] = useState(false);
   const [searchTerm, setSearchTerm] = useState('');
   const [activeFilter, setActiveFilter] = useState('ALL');
-  const [expandedStatus, setExpandedStatus] = useState('PASSED');
+  const [expandedStatus, setExpandedStatus] = useState('');
 
   const loadData = useCallback(async () => {
     if (projectKey !== PROJECT_KEY) {
@@ -498,7 +499,7 @@ function App() {
           <Stack space="space.150">
             <Heading as="h2">Execution distribution</Heading>
             <Text>Latest recorded execution result per Test Case. Freshness is tracked separately.</Text>
-            <Inline alignBlock="center" space="space.200">
+            <Box xcss={chartContainerStyle}>
               <DonutChart
                 data={executionBreakdown.map((item) => ({
                   type: item.key,
@@ -516,22 +517,12 @@ function App() {
                 ]}
                 innerRadius={62}
                 outerRadius={100}
-                width={280}
-                height={240}
+                width={360}
+                height={270}
                 hideMenu
                 showBorder={false}
               />
-              <Stack space="space.100">
-                {executionBreakdown.map((item) => (
-                  <Inline key={item.key} alignBlock="center" space="space.100">
-                    <Box xcss={legendSwatches[item.key]} />
-                    <Text>{item.label}</Text>
-                    <Text weight="semibold">{item.count}</Text>
-                    <Text color="color.text.subtle">({item.percent}%)</Text>
-                  </Inline>
-                ))}
-              </Stack>
-            </Inline>
+            </Box>
             <Text>Expand a result below to see its breakdown by test layer. Each layer shows matching cases / total cases in that layer.</Text>
             {executionBreakdown.map((item) => {
               const expanded = expandedStatus === item.key;
