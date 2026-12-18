@@ -499,30 +499,41 @@ function App() {
           <Stack space="space.150">
             <Heading as="h2">Execution distribution</Heading>
             <Text>Latest recorded execution result per Test Case. Freshness is tracked separately.</Text>
-            <Box xcss={chartContainerStyle}>
-              <DonutChart
-                data={executionBreakdown.map((item) => ({
-                  type: item.key,
-                  label: item.label,
-                  value: item.count,
-                }))}
-                colorAccessor="type"
-                labelAccessor="label"
-                valueAccessor="value"
-                colorPalette={[
-                  { key: 'PASSED', value: '#22A06B' },
-                  { key: 'FAILED', value: '#C9372C' },
-                  { key: 'ERROR', value: '#E2B203' },
-                  { key: 'NOT EXECUTED', value: '#8590A2' },
-                ]}
-                innerRadius={62}
-                outerRadius={100}
-                width={360}
-                height={270}
-                hideMenu
-                showBorder={false}
-              />
-            </Box>
+            <Inline alignBlock="center" space="space.200">
+              <Box xcss={chartContainerStyle}>
+                <DonutChart
+                  data={executionBreakdown.map((item) => ({
+                    type: item.key,
+                    label: item.label,
+                    value: item.count,
+                  }))}
+                  colorAccessor="type"
+                  labelAccessor="label"
+                  valueAccessor="value"
+                  colorPalette={[
+                    { key: 'PASSED', value: '#22A06B' },
+                    { key: 'FAILED', value: '#C9372C' },
+                    { key: 'ERROR', value: '#E2B203' },
+                    { key: 'NOT EXECUTED', value: '#8590A2' },
+                  ]}
+                  innerRadius={62}
+                  outerRadius={100}
+                  width={360}
+                  height={270}
+                  hideMenu
+                  showBorder={false}
+                />
+              </Box>
+              <Stack space="space.150">
+                {executionBreakdown.map((item) => (
+                  <Inline key={item.key} alignBlock="center" space="space.100">
+                    <Text weight="semibold">{item.label}</Text>
+                    <Text weight="semibold">{item.count}</Text>
+                    <Text color="color.text.subtle">({item.percent}%)</Text>
+                  </Inline>
+                ))}
+              </Stack>
+            </Inline>
             <Text>Expand a result below to see its breakdown by test layer. Each layer shows matching cases / total cases in that layer.</Text>
             {executionBreakdown.map((item) => {
               const expanded = expandedStatus === item.key;
