@@ -373,7 +373,11 @@ function App() {
   const filteredRows = useMemo(() => {
     const query = searchTerm.trim().toLocaleLowerCase();
     return report.rows.filter((row) => {
-      const matchesSearch = !query || [row.testId, row.key, row.summary]
+      const searchableValues = [
+        row.testId, row.key, row.summary,
+        ...row.stories.flatMap((story) => [story.key, story.summary]),
+      ];
+      const matchesSearch = !query || searchableValues
         .some((value) => String(value ?? '').toLocaleLowerCase().includes(query));
       const matchesFilter = (() => {
         switch (activeFilter) {
@@ -808,7 +812,8 @@ function App() {
                   <Heading as="h4">Captured Test Case evidence</Heading>
                   <DynamicTable
                     head={{ cells: [
-                      { key: 'test', content: 'Test Case' },
+                      { key: 'stories', content: 'User Stories' },
+                { key: 'test', content: 'Test Case' },
                       { key: 'layer', content: 'Layer' },
                       { key: 'result', content: 'Result' },
                       { key: 'executed', content: 'Executed' },
@@ -860,7 +865,7 @@ function App() {
             <Heading as="h2">Test Case evidence</Heading>
             <Textfield
               name="testcase-search"
-              placeholder="Search by testcase name, ID or Jira key..."
+              placeholder="Search by Test Case or User Story..."
               value={searchTerm}
               onChange={(event) => setSearchTerm(event.target.value)}
             />
@@ -894,6 +899,19 @@ function App() {
               return {
                 key: row.key,
                 cells: [
+                  {
+                    key: 'stories',
+                    content: row.stories.length ? (
+                      <Stack space="space.050">
+                        {row.stories.map((story) => (
+                          <Stack key={story.key} space="space.050">
+                            <Link href={story.url}>{story.key}</Link>
+                            <Text>{story.summary}</Text>
+                          </Stack>
+                        ))}
+                      </Stack>
+                    ) : <Text>—</Text>,
+                  },
                   {
                     key: 'test',
                     content: (
