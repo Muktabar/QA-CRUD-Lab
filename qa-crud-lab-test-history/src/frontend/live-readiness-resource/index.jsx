@@ -12,6 +12,7 @@ import ForgeReconciler, {
   Lozenge,
   Pressable,
   SectionMessage,
+  Select,
   Spinner,
   Stack,
   Text,
@@ -80,6 +81,23 @@ const chartContainerStyle = xcss({
   padding: 'space.100',
   width: '100%',
   maxWidth: '420px',
+});
+const distributionPanelStyle = xcss({
+  backgroundColor: 'elevation.surface.raised',
+  borderRadius: 'radius.medium',
+  padding: 'space.150',
+  width: '50%',
+});
+const exceptionsPanelStyle = xcss({
+  backgroundColor: 'elevation.surface.raised',
+  borderRadius: 'radius.medium',
+  padding: 'space.150',
+  width: '50%',
+});
+const exceptionItemStyle = xcss({
+  backgroundColor: 'elevation.surface',
+  borderRadius: 'radius.small',
+  padding: 'space.100',
 });
 const executionMetaStyle = xcss({
   backgroundColor: 'elevation.surface.raised',
@@ -192,6 +210,12 @@ function App() {
 
   const [issues, setIssues] = useState([]);
   const [workflowRecords, setWorkflowRecords] = useState([]);
+  const [exceptions, setExceptions] = useState([]);
+  const [showExceptionForm, setShowExceptionForm] = useState(false);
+  const [selectedExceptionIssueKey, setSelectedExceptionIssueKey] = useState('');
+  const [exceptionReason, setExceptionReason] = useState('');
+  const [exceptionError, setExceptionError] = useState('');
+  const [savingException, setSavingException] = useState(false);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState('');
@@ -245,9 +269,13 @@ function App() {
         }
       }
 
-      const evidence = await invoke('getLiveReadinessExecutions');
+      const [evidence, exceptionData] = await Promise.all([
+        invoke('getLiveReadinessExecutions'),
+        invoke('getLiveReadinessExceptions'),
+      ]);
       setIssues(allIssues);
       setWorkflowRecords(evidence.records ?? []);
+      setExceptions(exceptionData.exceptions ?? []);
       setGeneratedAt(evidence.generatedAt ?? new Date().toISOString());
       setTruncated(Boolean(evidence.truncated));
     } catch (err) {
@@ -258,6 +286,35 @@ function App() {
       setRefreshing(false);
     }
   }, [projectKey]);
+
+  const addException = useCallback(async () => {
+    setExceptionError('');
+    setSavingException(true);
+    try {
+      await invoke('addLiveReadinessException', {
+        issueKey: selectedExceptionIssueKey,
+        reason: exceptionReason,
+      });
+      setSelectedExceptionIssueKey('');
+      setExceptionReason('');
+      setShowExceptionForm(false);
+      await loadData();
+    } catch (err) {
+      setExceptionError(err?.message || 'Unable to save the exception.');
+    } finally {
+      setSavingException(false);
+    }
+  }, [selectedExceptionIssueKey, exceptionReason, loadData]);
+
+  const removeException = useCallback(async (issueKey) => {
+    setExceptionError('');
+    try {
+      await invoke('removeLiveReadinessException', { issueKey });
+      await loadData();
+    } catch (err) {
+      setExceptionError(err?.message || 'Unable to remove the exception.');
+    }
+  }, [loadData]);
 
   useEffect(() => {
     loadData();
@@ -299,7 +356,7 @@ function App() {
     const inScope = canonical.filter((issue) => !isOptInInfrastructure(issue));
     const excluded = canonical.filter(isOptInInfrastructure);
 
-    const rows = inScope.map((issue) => {
+    const allRows = inScope.map((issue) => {
       const evidence = latestByIssue.get(issue.key) ?? null;
       const age = evidence ? ageInDays(evidence.executedAt, now) : null;
       const stale = age !== null && age > FRESHNESS_DAYS;
@@ -321,6 +378,10 @@ function App() {
         jiraUrl: jiraBaseUrl ? jiraBaseUrl + '/browse/' + issue.key : '',
       };
     });
+
+    const exceptionKeys = new Set(exceptions.map((item) => item.issueKey));
+    const exceptionRows = allRows.filter((row) => exceptionKeys.has(row.key));
+    const rows = allRows.filter((row) => !exceptionKeys.has(row.key));
 
     const counts = {
       total: rows.length,
@@ -347,13 +408,16 @@ function App() {
 
     return {
       rows: rows.sort((a, b) => a.testId.localeCompare(b.testId)),
+      exceptionRows,
+      exceptionCount: exceptionRows.length,
+      originalInScopeCount: allRows.length,
       excludedCount: excluded.length,
       supersededCount: issues.length - canonical.length,
       counts,
       readiness,
       latestWorkflow,
     };
-  }, [issues, workflowRecords, generatedAt]);
+  }, [issues, workflowRecords, generatedAt, exceptions]);
 
   const executionBreakdown = useMemo(() => {
     const definitions = [
@@ -502,48 +566,138 @@ function App() {
           <Stack space="space.150">
             <Heading as="h2">Execution distribution</Heading>
             <Text>Latest recorded execution result per Test Case. Freshness is tracked separately.</Text>
-            <Inline alignBlock="center" space="space.200">
-              <Box xcss={chartContainerStyle}>
-                <DonutChart
-                  data={executionBreakdown.map((item) => ({
-                    type: item.key,
-                    label: item.label,
-                    value: item.count,
-                  }))}
-                  colorAccessor="type"
-                  labelAccessor="label"
-                  valueAccessor="value"
-                  colorPalette={[
-                    { key: 'PASSED', value: '#22A06B' },
-                    { key: 'FAILED', value: '#C9372C' },
-                    { key: 'ERROR', value: '#E2B203' },
-                    { key: 'NOT EXECUTED', value: '#8590A2' },
-                  ]}
-                  innerRadius={62}
-                  outerRadius={100}
-                  width={360}
-                  height={270}
-                  hideMenu
-                  showBorder={false}
-                />
-              </Box>
-              <Stack space="space.200">
-                {executionBreakdown.map((item) => (
-                  <Inline key={item.key} alignBlock="center" spread="space-between">
-                    <Box xcss={summaryLabelStyle}>
-                      <Text weight="semibold">{item.label}</Text>
+            <Inline alignBlock="stretch" space="space.200">
+              <Box xcss={distributionPanelStyle}>
+                <Stack space="space.150">
+                  <Text weight="semibold">Execution distribution</Text>
+                  <Inline alignBlock="center" space="space.200">
+                    <Box xcss={chartContainerStyle}>
+                      <DonutChart
+                        data={executionBreakdown.map((item) => ({
+                          type: item.key,
+                          label: item.label,
+                          value: item.count,
+                        }))}
+                        colorAccessor="type"
+                        labelAccessor="label"
+                        valueAccessor="value"
+                        colorPalette={[
+                          { key: 'PASSED', value: '#22A06B' },
+                          { key: 'FAILED', value: '#C9372C' },
+                          { key: 'ERROR', value: '#E2B203' },
+                          { key: 'NOT EXECUTED', value: '#8590A2' },
+                        ]}
+                        innerRadius={62}
+                        outerRadius={100}
+                        width={300}
+                        height={250}
+                        hideMenu
+                        showBorder={false}
+                      />
                     </Box>
-                    <Inline alignBlock="center" space="space.100">
-                      <Box xcss={summaryCountStyle}>
-                        <Text weight="semibold" tabularNums>{item.count}</Text>
-                      </Box>
-                      <Box xcss={summaryPercentStyle}>
-                        <Text color="color.text.subtle" tabularNums>({item.percent}%)</Text>
-                      </Box>
-                    </Inline>
+                    <Stack space="space.200">
+                      {executionBreakdown.map((item) => (
+                        <Inline key={item.key} alignBlock="center" spread="space-between">
+                          <Box xcss={summaryLabelStyle}>
+                            <Text weight="semibold">{item.label}</Text>
+                          </Box>
+                          <Inline alignBlock="center" space="space.100">
+                            <Box xcss={summaryCountStyle}>
+                              <Text weight="semibold" tabularNums>{item.count}</Text>
+                            </Box>
+                            <Box xcss={summaryPercentStyle}>
+                              <Text color="color.text.subtle" tabularNums>({item.percent}%)</Text>
+                            </Box>
+                          </Inline>
+                        </Inline>
+                      ))}
+                    </Stack>
                   </Inline>
-                ))}
-              </Stack>
+                </Stack>
+              </Box>
+
+              <Box xcss={exceptionsPanelStyle}>
+                <Stack space="space.150">
+                  <Inline alignBlock="center" spread="space-between">
+                    <Heading as="h3">Test Case Exceptions</Heading>
+                    <Lozenge appearance={report.exceptionCount > 0 ? 'inprogress' : 'default'}>
+                      {report.exceptionCount} active
+                    </Lozenge>
+                  </Inline>
+                  <Text color="color.text.subtle">Manually excluded testcases · excluded from readiness</Text>
+                  {report.exceptionRows.length === 0 && (
+                    <Text>No active exceptions. All in-scope testcases are included.</Text>
+                  )}
+                  {report.exceptionRows.map((row) => {
+                    const exception = exceptions.find((item) => item.issueKey === row.key);
+                    return (
+                      <Box key={row.key} xcss={exceptionItemStyle}>
+                        <Stack space="space.100">
+                          <Inline alignBlock="center" spread="space-between">
+                            <Link href={row.jiraUrl}>{row.testId || row.key}</Link>
+                            <Lozenge appearance={getStatusAppearance(row.stale ? 'STALE' : row.status)}>
+                              {row.stale ? 'STALE' : row.status}
+                            </Lozenge>
+                          </Inline>
+                          <Text>{row.summary}</Text>
+                          <Text>{exception?.reason}</Text>
+                          <Text weight="semibold">Related defects</Text>
+                          {row.bugs.length > 0 ? row.bugs.map((bug) => (
+                            <Inline key={bug.key} alignBlock="center" space="space.100">
+                              <Link href={bug.url}>{bug.key}</Link>
+                              <Text color="color.text.subtle">{bug.summary}</Text>
+                              <Lozenge appearance="default">{bug.status}</Lozenge>
+                            </Inline>
+                          )) : <Text color="color.text.subtle">No linked open defects</Text>}
+                          <Inline alignBlock="center" spread="space-between">
+                            <Text color="color.text.subtle">Added {formatDate(exception?.createdAt)}</Text>
+                            <Button appearance="subtle" onClick={() => removeException(row.key)}>Remove exception</Button>
+                          </Inline>
+                        </Stack>
+                      </Box>
+                    );
+                  })}
+                  {exceptionError && <SectionMessage appearance="error"><Text>{exceptionError}</Text></SectionMessage>}
+                  {showExceptionForm ? (
+                    <Stack space="space.100">
+                      <Select
+                        placeholder="Select a Test Case"
+                        options={report.rows.map((row) => ({
+                          label: (row.testId || row.key) + ' — ' + row.summary,
+                          value: row.key,
+                        }))}
+                        value={report.rows
+                          .filter((row) => row.key === selectedExceptionIssueKey)
+                          .map((row) => ({ label: (row.testId || row.key) + ' — ' + row.summary, value: row.key })[0] ?? null}
+                        onChange={(option) => setSelectedExceptionIssueKey(option?.value ?? '')}
+                      />
+                      <Textfield
+                        name="exception-reason"
+                        placeholder="Reason for excluding this testcase..."
+                        value={exceptionReason}
+                        onChange={(event) => setExceptionReason(event.target.value)}
+                      />
+                      <Inline space="space.100">
+                        <Button
+                          appearance="primary"
+                          isDisabled={!selectedExceptionIssueKey || exceptionReason.trim().length < 5 || savingException}
+                          onClick={addException}
+                        >
+                          {savingException ? 'Saving...' : 'Save exception'}
+                        </Button>
+                        <Button appearance="subtle" onClick={() => {
+                          setShowExceptionForm(false);
+                          setExceptionError('');
+                        }}>Cancel</Button>
+                      </Inline>
+                    </Stack>
+                  ) : (
+                    <Button appearance="primary" onClick={() => setShowExceptionForm(true)}>
+                      + Add Exception
+                    </Button>
+                  )}
+                </Stack>
+              </Box>
             </Inline>
             <Text>Expand a result below to see its breakdown by test layer. Each layer shows matching cases / total cases in that layer.</Text>
             {executionBreakdown.map((item) => {
@@ -617,7 +771,7 @@ function App() {
           <Stack space="space.050">
             <Heading as="h2">Scope and exclusions</Heading>
             <Text>
-              {report.counts.total} in-scope Test Cases · {report.excludedCount} opt-in /
+              {report.counts.total} evaluated Test Cases · {report.exceptionCount} exception-excluded · {report.excludedCount} opt-in /
               infrastructure excluded · {report.supersededCount} duplicate /
               superseded excluded · {report.counts.openBugLinks} distinct open linked Bugs
             </Text>
