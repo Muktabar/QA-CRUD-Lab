@@ -1,4 +1,4 @@
-name: Publish Readiness HTML Report to GitHub Pages
+name: 03 · REPORTING — Readiness HTML Report
 
 on:
   workflow_dispatch:

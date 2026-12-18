@@ -1,4 +1,4 @@
-name: Publish Playwright HTML Report to GitHub Pages
+name: 03 · REPORTING — Playwright HTML Report
 
 on:
   workflow_run:

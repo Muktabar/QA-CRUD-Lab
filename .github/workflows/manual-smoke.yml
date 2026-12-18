@@ -1,5 +1,5 @@
 
-name: Manual Production Smoke
+name: 01 · TESTING — Production Smoke
 
 on:
   workflow_dispatch:
