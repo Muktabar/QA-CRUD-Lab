@@ -75,10 +75,6 @@ const expandedStatusStyle = xcss({
 const summaryLabelStyle = xcss({ width: '112px' });
 const summaryCountStyle = xcss({ width: '28px', textAlign: 'end' });
 const summaryPercentStyle = xcss({ width: '48px', textAlign: 'end' });
-const chartContainerStyle = xcss({
-  width: '100%',
-  maxWidth: '480px',
-});
 const distributionLegendItemStyle = xcss({ width: '25%' });
 const distributionPanelStyle = xcss({
   backgroundColor: 'elevation.surface.raised',
