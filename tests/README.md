@@ -81,3 +81,7 @@ The following GitHub Actions workflows provide PR validation and manually trigge
 For `test`, configure the GitHub Environment variable `BASE_URL` and secrets `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USER`, `DB_PASSWORD`, and `DB_SSL`. The TEST frontend URL is supplied by the workflows. Manual Production workflows need no database secrets. All existing workflows grant only `contents: read`. Keep infrastructure tests local; no hosted workflow should run `npm run test:infra` or `npm run test:all`.
 
 Download HTML reports and failure evidence from the artifacts attached to each Actions run.
+
+## Temporary Vercel workspace-skip test
+
+This section is a temporary documentation-only change used to verify that Vercel skips frontend deployments when only the `tests` workspace changes. Remove this section after the deployment behaviour has been observed.
