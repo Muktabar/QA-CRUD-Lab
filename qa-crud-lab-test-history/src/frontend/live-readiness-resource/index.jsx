@@ -812,8 +812,7 @@ function App() {
                   <Heading as="h4">Captured Test Case evidence</Heading>
                   <DynamicTable
                     head={{ cells: [
-                      { key: 'stories', content: 'User Stories' },
-                { key: 'test', content: 'Test Case' },
+                      { key: 'test', content: 'Test Case' },
                       { key: 'layer', content: 'Layer' },
                       { key: 'result', content: 'Result' },
                       { key: 'executed', content: 'Executed' },
@@ -878,6 +877,7 @@ function App() {
           <DynamicTable
             head={{
               cells: [
+                { key: 'stories', content: 'User Stories' },
                 { key: 'test', content: 'Test Case' },
                 { key: 'layer', content: 'Layer' },
                 { key: 'result', content: 'Latest TEST result' },
