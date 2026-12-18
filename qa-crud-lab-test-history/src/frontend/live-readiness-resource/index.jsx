@@ -211,6 +211,7 @@ function App() {
   const [issues, setIssues] = useState([]);
   const [workflowRecords, setWorkflowRecords] = useState([]);
   const [exceptions, setExceptions] = useState([]);
+  const [exceptionsExpanded, setExceptionsExpanded] = useState(true);
   const [showExceptionForm, setShowExceptionForm] = useState(false);
   const [selectedExceptionIssueKey, setSelectedExceptionIssueKey] = useState('');
   const [exceptionReason, setExceptionReason] = useState('');
@@ -616,86 +617,95 @@ function App() {
 
               <Box xcss={exceptionsPanelStyle}>
                 <Stack space="space.150">
-                  <Inline alignBlock="center" spread="space-between">
-                    <Heading as="h3">Test Case Exceptions</Heading>
-                    <Lozenge appearance={report.exceptionCount > 0 ? 'inprogress' : 'default'}>
-                      {report.exceptionCount} active
-                    </Lozenge>
-                  </Inline>
-                  <Text color="color.text.subtle">Manually excluded testcases · excluded from readiness</Text>
-                  {report.exceptionRows.length === 0 && (
-                    <Text>No active exceptions. All in-scope testcases are included.</Text>
-                  )}
-                  {report.exceptionRows.map((row) => {
-                    const exception = exceptions.find((item) => item.issueKey === row.key);
-                    return (
-                      <Box key={row.key} xcss={exceptionItemStyle}>
+                  <Pressable onClick={() => setExceptionsExpanded((expanded) => !expanded)}>
+                    <Inline alignBlock="center" spread="space-between">
+                      <Inline alignBlock="center" space="space.100">
+                        <Heading as="h3">Test Case Exceptions</Heading>
+                        <Lozenge appearance={report.exceptionCount > 0 ? 'inprogress' : 'default'}>
+                          {report.exceptionCount} active
+                        </Lozenge>
+                      </Inline>
+                      <Text color="color.text.subtle">{exceptionsExpanded ? '⌄' : '›'}</Text>
+                    </Inline>
+                  </Pressable>
+                  {exceptionsExpanded && (
+                    <Stack space="space.150">
+                      <Text color="color.text.subtle">Manually excluded testcases · excluded from readiness</Text>
+                      {report.exceptionRows.length === 0 && (
+                        <Text>No active exceptions. All in-scope testcases are included.</Text>
+                      )}
+                      {report.exceptionRows.map((row) => {
+                        const exception = exceptions.find((item) => item.issueKey === row.key);
+                        return (
+                          <Box key={row.key} xcss={exceptionItemStyle}>
+                            <Stack space="space.100">
+                              <Inline alignBlock="center" spread="space-between">
+                                <Link href={row.jiraUrl}>{row.testId || row.key}</Link>
+                                <Lozenge appearance={getStatusAppearance(row.stale ? 'STALE' : row.status)}>
+                                  {row.stale ? 'STALE' : row.status}
+                                </Lozenge>
+                              </Inline>
+                              <Text>{row.summary}</Text>
+                              <Text>{exception?.reason}</Text>
+                              <Text weight="semibold">Related defects</Text>
+                              {row.bugs.length > 0 ? row.bugs.map((bug) => (
+                                <Inline key={bug.key} alignBlock="center" space="space.100">
+                                  <Link href={bug.url}>{bug.key}</Link>
+                                  <Text color="color.text.subtle">{bug.summary}</Text>
+                                  <Lozenge appearance="default">{bug.status}</Lozenge>
+                                </Inline>
+                              )) : <Text color="color.text.subtle">No linked open defects</Text>}
+                              <Inline alignBlock="center" spread="space-between">
+                                <Text color="color.text.subtle">Added {formatDate(exception?.createdAt)} · {exception?.createdBy || 'Unknown user'}</Text>
+                                <Button appearance="subtle" onClick={() => removeException(row.key)}>Remove exception</Button>
+                              </Inline>
+                            </Stack>
+                          </Box>
+                        );
+                      })}
+                      {exceptionError && <SectionMessage appearance="error"><Text>{exceptionError}</Text></SectionMessage>}
+                      {showExceptionForm ? (
                         <Stack space="space.100">
-                          <Inline alignBlock="center" spread="space-between">
-                            <Link href={row.jiraUrl}>{row.testId || row.key}</Link>
-                            <Lozenge appearance={getStatusAppearance(row.stale ? 'STALE' : row.status)}>
-                              {row.stale ? 'STALE' : row.status}
-                            </Lozenge>
-                          </Inline>
-                          <Text>{row.summary}</Text>
-                          <Text>{exception?.reason}</Text>
-                          <Text weight="semibold">Related defects</Text>
-                          {row.bugs.length > 0 ? row.bugs.map((bug) => (
-                            <Inline key={bug.key} alignBlock="center" space="space.100">
-                              <Link href={bug.url}>{bug.key}</Link>
-                              <Text color="color.text.subtle">{bug.summary}</Text>
-                              <Lozenge appearance="default">{bug.status}</Lozenge>
-                            </Inline>
-                          )) : <Text color="color.text.subtle">No linked open defects</Text>}
-                          <Inline alignBlock="center" spread="space-between">
-                            <Text color="color.text.subtle">Added {formatDate(exception?.createdAt)} · {exception?.createdBy || 'Unknown user'}</Text>
-                            <Button appearance="subtle" onClick={() => removeException(row.key)}>Remove exception</Button>
+                          <Select
+                            placeholder="Select a Test Case"
+                            options={report.rows.map((row) => ({
+                              label: (row.testId || row.key) + ' — ' + row.summary,
+                              value: row.key,
+                            }))}
+                            value={(() => {
+                              const selectedRow = report.rows.find((row) => row.key === selectedExceptionIssueKey);
+                              return selectedRow
+                                ? { label: (selectedRow.testId || selectedRow.key) + ' — ' + selectedRow.summary, value: selectedRow.key }
+                                : null;
+                            })()}
+                            onChange={(option) => setSelectedExceptionIssueKey(option?.value ?? '')}
+                          />
+                          <Textfield
+                            name="exception-reason"
+                            placeholder="Reason for excluding this testcase..."
+                            value={exceptionReason}
+                            onChange={(event) => setExceptionReason(event.target.value)}
+                          />
+                          <Inline space="space.100">
+                            <Button
+                              appearance="primary"
+                              isDisabled={!selectedExceptionIssueKey || exceptionReason.trim().length < 5 || savingException}
+                              onClick={addException}
+                            >
+                              {savingException ? 'Saving...' : 'Save exception'}
+                            </Button>
+                            <Button appearance="subtle" onClick={() => {
+                              setShowExceptionForm(false);
+                              setExceptionError('');
+                            }}>Cancel</Button>
                           </Inline>
                         </Stack>
-                      </Box>
-                    );
-                  })}
-                  {exceptionError && <SectionMessage appearance="error"><Text>{exceptionError}</Text></SectionMessage>}
-                  {showExceptionForm ? (
-                    <Stack space="space.100">
-                      <Select
-                        placeholder="Select a Test Case"
-                        options={report.rows.map((row) => ({
-                          label: (row.testId || row.key) + ' — ' + row.summary,
-                          value: row.key,
-                        }))}
-                        value={(() => {
-                          const selectedRow = report.rows.find((row) => row.key === selectedExceptionIssueKey);
-                          return selectedRow
-                            ? { label: (selectedRow.testId || selectedRow.key) + ' — ' + selectedRow.summary, value: selectedRow.key }
-                            : null;
-                        })()}
-                        onChange={(option) => setSelectedExceptionIssueKey(option?.value ?? '')}
-                      />
-                      <Textfield
-                        name="exception-reason"
-                        placeholder="Reason for excluding this testcase..."
-                        value={exceptionReason}
-                        onChange={(event) => setExceptionReason(event.target.value)}
-                      />
-                      <Inline space="space.100">
-                        <Button
-                          appearance="primary"
-                          isDisabled={!selectedExceptionIssueKey || exceptionReason.trim().length < 5 || savingException}
-                          onClick={addException}
-                        >
-                          {savingException ? 'Saving...' : 'Save exception'}
+                      ) : (
+                        <Button appearance="primary" onClick={() => setShowExceptionForm(true)}>
+                          + Add Exception
                         </Button>
-                        <Button appearance="subtle" onClick={() => {
-                          setShowExceptionForm(false);
-                          setExceptionError('');
-                        }}>Cancel</Button>
-                      </Inline>
+                      )}
                     </Stack>
-                  ) : (
-                    <Button appearance="primary" onClick={() => setShowExceptionForm(true)}>
-                      + Add Exception
-                    </Button>
                   )}
                 </Stack>
               </Box>
