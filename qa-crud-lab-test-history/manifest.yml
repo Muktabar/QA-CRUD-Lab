@@ -70,3 +70,7 @@ permissions:
   scopes:
     - storage:app
     - read:jira-work
+  external:
+    fetch:
+      backend:
+        - address: 'https://api.github.com'
