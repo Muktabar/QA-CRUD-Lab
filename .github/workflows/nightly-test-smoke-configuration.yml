@@ -116,7 +116,7 @@ jobs:
             echo ""
             echo "- Requested action: **$REQUESTED_ACTION**"
             if [ "$REQUESTED_ACTION" = "Update cron schedule only" ]; then
-              echo "- Cron expression: `$CRON_EXPRESSION` (UTC)"
+              printf '%s\n' "- Cron expression: \\`$CRON_EXPRESSION\\` (UTC)"
             fi
             echo "- State is stored in .github/nightly-test-smoke.json."
             echo "- Scheduled runs use GitHub Actions UTC scheduling."
