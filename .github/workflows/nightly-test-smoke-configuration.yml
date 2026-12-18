@@ -47,9 +47,9 @@ jobs:
               config = json.load(file)
 
           config["enabled"] = enabled
-          with open(path, "w", encoding="utf-8", newline="\\n") as file:
+          with open(path, "w", encoding="utf-8", newline="\n") as file:
               json.dump(config, file, indent=2)
-              file.write("\\n")
+              file.write("\n")
 
           print(f"Nightly TEST Smoke enabled: {enabled}")
           PY
@@ -87,7 +87,7 @@ jobs:
                   f"Expected exactly one schedule cron entry in {path}; found {count}."
               )
 
-          with open(path, "w", encoding="utf-8", newline="\\n") as file:
+          with open(path, "w", encoding="utf-8", newline="\n") as file:
               file.write(updated)
 
           print(f"Validated and configured cron schedule: {expression} (UTC)")
