@@ -8,9 +8,16 @@ const formatDate = (value) => {
   return Number.isNaN(date.getTime()) ? escapeHtml(value) : date.toLocaleString();
 };
 
-const link = (url, label) => url
-  ? '<a href="' + escapeHtml(url) + '">' + escapeHtml(label) + '</a>'
-  : escapeHtml(label);
+const link = (url, label) => {
+  if (!url) return escapeHtml(label);
+  try {
+    const parsed = new URL(url);
+    if (parsed.protocol !== 'https:') return escapeHtml(label);
+    return '<a href="' + escapeHtml(parsed.href) + '">' + escapeHtml(label) + '</a>';
+  } catch {
+    return escapeHtml(label);
+  }
+};
 
 const resultLabel = (row) => row.stale && row.status !== 'NOT EXECUTED'
   ? 'STALE (' + row.status + ')' : row.status;
