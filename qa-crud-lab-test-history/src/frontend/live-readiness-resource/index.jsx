@@ -352,7 +352,7 @@ function App() {
               <>
                 <Inline space="space.200" alignBlock="center">
                   <Text>Workflow: {report.latestWorkflow.workflowName || report.latestWorkflow.workflowType}</Text>
-                  <Text>Result: {report.latestWorkflow.conclusion || report.latestWorkflow.status || 'Completed'}</Text>
+                  <Text>Result: {report.latestWorkflow.workflowStatus || 'Unknown'}</Text>
                   <Text>Started: {formatDate(report.latestWorkflow.startedAt)}</Text>
                 </Inline>
                 <Inline space="space.200" alignBlock="center">
