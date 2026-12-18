@@ -262,7 +262,7 @@ function App() {
       });
       const result = await invoke('publishLiveReadinessReport', { html });
       if (!result?.url) throw new Error('The publishing service did not return a report URL.');
-      setPublishedReadinessUrl(result.url);
+      setPublishedReadinessUrl(result.archivedUrl || result.url);
       setPublishedReadinessHistoryUrl(result.historyUrl || '');
     } catch (err) {
       console.error('Failed to publish Live Readiness HTML report:', err);

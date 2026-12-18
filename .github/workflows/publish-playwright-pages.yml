@@ -3,9 +3,9 @@ name: 03 · REPORTING — Playwright HTML Report
 on:
   workflow_run:
     workflows:
-      - Manual TEST Smoke
-      - Manual TEST Regression
-      - Jira — Run Single Test Case
+      - 01 · TESTING — TEST Smoke
+      - 01 · TESTING — TEST Regression
+      - 01 · TESTING — Jira Single Test Case
     types:
       - completed
     branches:
