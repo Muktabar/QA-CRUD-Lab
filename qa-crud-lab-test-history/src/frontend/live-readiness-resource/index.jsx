@@ -569,7 +569,6 @@ function App() {
             <Inline alignBlock="stretch" space="space.200">
               <Box xcss={distributionPanelStyle}>
                 <Stack space="space.150">
-                  <Text weight="semibold">Execution distribution</Text>
                   <Inline alignBlock="center" space="space.200">
                     <Box xcss={chartContainerStyle}>
                       <DonutChart
@@ -650,7 +649,7 @@ function App() {
                             </Inline>
                           )) : <Text color="color.text.subtle">No linked open defects</Text>}
                           <Inline alignBlock="center" spread="space-between">
-                            <Text color="color.text.subtle">Added {formatDate(exception?.createdAt)}</Text>
+                            <Text color="color.text.subtle">Added {formatDate(exception?.createdAt)} · {exception?.createdBy || 'Unknown user'}</Text>
                             <Button appearance="subtle" onClick={() => removeException(row.key)}>Remove exception</Button>
                           </Inline>
                         </Stack>
