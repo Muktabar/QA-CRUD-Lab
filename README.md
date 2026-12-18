@@ -1,390 +1,307 @@
 # QA-CRUD-Lab
 
-**A full-stack QA automation portfolio demonstrating requirements traceability, layered testing, CI/CD orchestration and Jira-based test governance.**
+**A full-stack QA automation portfolio that connects requirements, Playwright tests, CI execution, Jira test management, historical evidence and release-readiness reporting.**
 
-[![Frontend](https://img.shields.io/badge/Frontend-TypeScript%20%2B%20Vite-blue)](frontend/)
-[![Backend](https://img.shields.io/badge/Backend-Node.js%20%2B%20Express-green)](backend/)
+QA-CRUD-Lab is an Employee Management application and an end-to-end demonstration of how a QA automation engineer can build more than a collection of automated tests: it connects test design to execution, results, defects, evidence and release communication.
+
+[![Frontend](https://img.shields.io/badge/Frontend-Vite%20%2B%20TypeScript-646CFF)](frontend/)
+[![Backend](https://img.shields.io/badge/Backend-Node.js%20%2B%20Express-339933)](backend/)
+[![Database](https://img.shields.io/badge/Database-PostgreSQL-4169E1)](docs/)
 [![Automation](https://img.shields.io/badge/Automation-Playwright-2EAD33)](tests/)
 [![CI](https://img.shields.io/badge/CI-GitHub%20Actions-2088FF)](.github/workflows/)
 [![Test Management](https://img.shields.io/badge/Test%20Management-Jira-0052CC)](docs/)
-
-## Portfolio overview
-
-QA-CRUD-Lab is an Employee Management application built as a practical test system. The project demonstrates how a QA automation engineer can connect requirements, test design, automated execution, CI pipelines, defect tracking and execution evidence into one traceable workflow.
-
-**What a reviewer can explore**
-- A TypeScript/Vite frontend and Node.js/Express REST API backed by PostgreSQL.
-- Playwright automation across UI, API, database persistence and end-to-end user journeys.
-- Environment-aware test execution that separates TEST functional tests from read-only Production checks and local infrastructure tests.
-- GitHub Actions workflows for pull-request validation, smoke, regression and Jira-triggered single-test execution.
-- Jira Cloud integration for Test Case metadata, latest automation outcomes, manual execution triggers and historical results.
-- An Atlassian Forge app with Test History and Workflow Execution Report; a Live Readiness MVP is being validated on the current feature branch.
-
-## Architecture at a glance
-
-```mermaid
-flowchart TD
-    A[Requirements and Test Cases] --> B[Jira Cloud]
-    B -->|Manual trigger| C[GitHub Actions]
-    C --> D[Playwright]
-    D --> E[UI: Vite application]
-    D --> F[API: Express REST service]
-    D --> G[PostgreSQL assertions]
-    D --> H[JUnit, HTML report, screenshots and traces]
-    H --> I[Jira result reporter]
-    I --> B
-    I --> J[Forge webtrigger and KVS]
-    J --> K[Test History and Workflow Execution Report]
-    K --> L[Live Readiness MVP]
-```
-
-## Technology stack
-
-| Layer | Technologies |
-|---|---|
-| Frontend | Vite, TypeScript, HTML, CSS |
-| Backend | Node.js, Express, TypeScript |
-| Database | PostgreSQL, Docker Compose |
-| Test automation | Playwright Test, TypeScript |
-| Test management | Jira Cloud |
-| CI/CD | GitHub Actions |
-| Jira extension | Atlassian Forge, UI Kit, Forge KVS |
-| Hosting | Vercel (frontend), Render (API) |
-
-## Test strategy and coverage layers
-
-| Layer | What is validated | Example |
-|---|---|---|
-| UI | User interactions, form validation, search and displayed values | Create and edit employee |
-| API | REST contracts, positive and negative validation, status codes and response payloads | Employee CRUD and validation |
-| Database | Persistence, data integrity and consistency | Verify a changed employee is stored in PostgreSQL |
-| E2E | Complete user journeys across UI, API and database | Create/update/delete lifecycle |
-| Production smoke | Read-only service availability checks | Health endpoints |
-| Local infrastructure | Local Docker/PostgreSQL behavior | Infrastructure restart/health checks |
-
-Test specifications and stable automation references are maintained in `docs/test-cases/`, `docs/requirements/` and `tests/scripts/jira-test-mapping.json`. The current canonical Test Case inventory and classifications are maintained in Jira; execution status must be read from actual run evidence rather than inferred from the number of test definitions.
-
-## CI/CD and execution evidence
-
-The workflows in `.github/workflows/` support:
-- Pull-request validation.
-- Manually triggered TEST Smoke and TEST Regression.
-- Jira-triggered single Test Case execution.
-- Read-only Production Smoke.
-- JUnit reporting to Jira and Forge execution history.
-
-A workflow-level result and an individual test result are distinct: a workflow can complete its reporting steps while one or more tests fail. Historical executions are retained separately from Jira's latest-result fields.
-
-**Current branch:** `feature/forge-live-readiness-mvp`. The Live Readiness page and Playwright artifact-link handoff are under validation. Do not interpret implementation on this branch as proof of a deployed, end-to-end verified feature.
-
-## Jira integration and Live Readiness
-
-Jira acts as the test-management and trigger interface; GitHub Actions orchestrates execution; Playwright runs the tests; Forge stores and displays execution history.
-
-The existing Forge app provides:
-- **Test History:** historical executions associated with an individual Jira Test Case.
-- **Workflow Execution Report:** workflow-level run history, outcome, test counts, branch, commit and GitHub Actions evidence.
-- **Live Readiness (MVP):** a current evidence-based view of eligible TEST executions, freshness and linked open Bugs. This feature is on the current feature branch and still requires deployment and end-to-end verification.
-
-The Live Readiness MVP currently uses a seven-day evidence freshness threshold and excludes Production Smoke and local infrastructure tests. Release-specific scope, Test Criticality, approved exceptions and immutable sign-off snapshots are not yet implemented. Linked Bugs are shown separately and do not automatically block readiness yet.
-
-## Reports and evidence
-
-Playwright generates HTML reports, JUnit XML and failure evidence (screenshots/traces where configured). GitHub Actions uploads downloadable artifacts. **The current artifact link downloads a ZIP; it is not a direct browser-hosted HTML report.** Direct HTML hosting through GitHub Pages is planned, subject to repository publication and Pages configuration.
-
-## Reviewer navigation
-
-| Start here | What to inspect |
-|---|---|
-| [Project roadmap](PROJECT_PLAN_AND_ROADMAP.md) | Scope, decisions, current progress and next steps |
-| [Requirements](docs/requirements/) | Requirements baseline and traceability |
-| [Test case specifications](docs/test-cases/) | Designed test coverage by layer |
-| [Playwright tests](tests/) | Automated test implementation |
-| [GitHub Actions](.github/workflows/) | CI and execution workflows |
-| [Forge design](docs/architecture/Jira_Test_History_Forge_Design.md) | Jira execution-history architecture |
+[![Jira App](https://img.shields.io/badge/Atlassian-Forge-1868DB)](qa-crud-lab-test-history/)
 
 ---
 
-End-to-end QA Automation and CI/CD portfolio project. It demonstrates requirements-driven testing of a full-stack Employee Management application across UI, REST API, end-to-end flows and PostgreSQL, with Playwright, GitHub Actions, Jira Cloud and Atlassian Forge.
+## Start here
 
-**Status:** Working pilot/reference implementation. TEST Smoke and TEST Regression workflow-level reporting have been verified in Jira; Single Test workflow reporting has also been exercised. The current feature branch adds a Forge Live Readiness project page and Playwright artifact links. Forge lint, development deployment and end-to-end verification of the latest branch changes are still pending. Production Smoke workflow-level reporting is deferred.
+| Resource | What it demonstrates |
+|---|---|
+| [Live Readiness HTML report](https://muktab.github.io/QA-CRUD-Lab/readiness/live-readiness.html) | A published, report-style view of readiness evidence |
+| [Readiness report archive](https://muktab.github.io/QA-CRUD-Lab/readiness/history/) | Historical published readiness reports |
+| [Playwright report archive](https://muktab.github.io/QA-CRUD-Lab/reports/) | Browser-hosted execution reports, when available |
+| [Requirements](docs/requirements/) | Application requirements and traceability baseline |
+| [Test case specifications](docs/test-cases/) | Designed coverage by test layer |
+| [Playwright tests](tests/) | Executable UI, API, database and E2E tests |
+| [GitHub Actions workflows](.github/workflows/) | CI orchestration, suite execution and report publication |
+| [Project plan and roadmap](PROJECT_PLAN_AND_ROADMAP.md) | Decisions, completed milestones and remaining work |
 
-## Technology
+> **Access note:** Jira and the Forge app are connected to a private Jira Cloud project and may require authorized access. Public GitHub Pages links are public. Only sanitized, approved demonstration data should be published there; never publish private Jira content, credentials, personal data or production information.
 
-| Area | Technology | Role |
+## What this project demonstrates
+
+- **Requirements-driven QA:** stable IDs connect requirements, test specifications, Playwright tests and Jira Test Cases.
+- **Layered automation:** UI, REST API, PostgreSQL persistence and end-to-end user journeys are tested with Playwright and TypeScript.
+- **Environment-aware execution:** destructive functional tests run against TEST; Production checks are read-only; local infrastructure tests are kept off hosted CI.
+- **CI orchestration:** GitHub Actions supports pull-request validation, individual test execution, smoke, regression and scheduled runs.
+- **Test management integration:** Jira can initiate approved test runs and stores the latest automation result on each mapped Test Case.
+- **Execution history:** an Atlassian Forge app retains per-test history and workflow-level execution records instead of overwriting history with the latest result.
+- **Release-readiness reporting:** a shared readiness model powers the Jira view and generated HTML report, with evidence freshness, metrics, linked Bugs and exceptions.
+- **Immutable release evidence:** Release Snapshots preserve a point-in-time assessment independently of later test executions.
+- **Report publication:** Playwright and readiness reports can be published to GitHub Pages and archived for review.
+
+## Architecture
+
+The project separates responsibilities so that each system has one clear role:
+
+- **Jira Cloud** — test management, Test Case metadata, latest results and approved manual triggers.
+- **GitHub Actions** — CI orchestration, environment setup, suite execution and report publication.
+- **Playwright** — test execution and assertions across browser, API and database layers.
+- **Jira reporter** — maps JUnit results to Jira Test Cases and updates their latest automation fields.
+- **Atlassian Forge** — authenticated ingestion, historical execution storage and Jira reporting UI.
+- **PostgreSQL** — application persistence under test; it is not used as the automation history store.
+
+\`\`\`mermaid
+flowchart TD
+    A[Requirements and Test Design] --> B[Jira Test Cases]
+    B -->|Manual trigger| C[GitHub Actions]
+    C --> D[Playwright]
+    D --> E[Frontend UI]
+    D --> F[Express REST API]
+    D --> G[PostgreSQL]
+    D --> H[JUnit, HTML, screenshots and traces]
+    H --> I[Jira result reporter]
+    I --> B
+    I --> J[Forge authenticated ingestion]
+    J --> K[Forge KVS execution history]
+    K --> L[Test History]
+    K --> M[Workflow Execution Report]
+    M --> N[Live Readiness view]
+    N --> O[Shared readiness model]
+    O --> P[Release Snapshots]
+    O --> Q[Generated HTML report]
+    Q --> R[GitHub Pages archive]
+    P -. planned publisher .-> S[Confluence release summary]
+\`\`\`
+
+### System under test
+
+\`\`\`text
+Browser
+  |
+  v
+Vercel frontend (Vite + TypeScript)
+  |
+  | HTTPS
+  v
+Render REST API (Node.js + Express)
+  |
+  v
+PostgreSQL database
+
+Playwright validates the browser, API contracts and persisted database state.
+Local development can use PostgreSQL in Docker Compose.
+\`\`\`
+
+### Technology stack
+
+| Area | Technology | Responsibility |
 |---|---|---|
-| Frontend | Vite, TypeScript | Employee Management UI |
+| Frontend | Vite, TypeScript, HTML, CSS | Employee Management UI |
 | Backend | Node.js, Express, TypeScript | REST API |
-| Database | PostgreSQL | Application persistence |
-| Local infrastructure | Docker / Docker Compose | Local PostgreSQL |
-| DB client | DBeaver | Inspect database state |
-| Automation | Playwright, TypeScript | UI, API, E2E and DB tests |
-| Runtime | Node.js, npm | Test execution |
-| Test management | Jira Cloud | Test Case issues, metadata, latest results, manual triggers |
-| CI | GitHub Actions | PR validation and test workflow execution |
-| Jira app | Atlassian Forge, @forge/react | Test History, Workflow Execution Report and Live Readiness pages |
-| Forge storage | @forge/kvs | Historical execution records |
-| Hosting | Vercel, Render | Frontend and API deployments |
-| Version control | Git, GitHub | Branches, commits, PRs and workflows |
+| Database | PostgreSQL | Persistent application data |
+| Local infrastructure | Docker Compose | Local PostgreSQL |
+| Database inspection | DBeaver | Inspect persisted records |
+| Automation | Playwright Test, TypeScript | UI, API, DB and E2E tests |
+| Test management | Jira Cloud | Test Cases, metadata, latest results and triggers |
+| CI/CD | GitHub Actions | Validation, execution and reporting workflows |
+| Jira extension | Atlassian Forge, UI Kit | Test History, workflow report and readiness UI |
+| Forge storage | Forge KVS | Per-test and workflow execution history |
+| Hosting | Vercel, Render | Frontend and API |
+| Report hosting | GitHub Pages | Browser-accessible report publication and archive |
+| Version control | Git, GitHub | Source control, branches, pull requests and workflows |
 
-## System under test
+## Test strategy
 
-    Browser
-      |
-      v
-    Vercel Frontend (Vite + TypeScript)
-      |
-      | HTTPS API requests
-      v
-    Render Express REST API
-      |
-      v
-    PostgreSQL
+The test framework is organized by risk and layer, not just by tool.
 
-Playwright validates the UI, API responses and database persistence. The TEST frontend connects to the TEST API, which must connect to a dedicated TEST database. Local development can use Docker PostgreSQL.
-
-### Environments
-
-| Environment | Purpose | Allowed tests |
+| Layer / suite | Purpose | Example |
 |---|---|---|
-| TEST | Functional validation | CRUD, UI, API, E2E, DB persistence |
-| Production | Availability checks | Read-only health checks only |
-| Local infrastructure | Developer machine | Explicit local Docker infrastructure tests |
+| UI | Browser behavior, validation, search and displayed state | Create, edit and delete an employee |
+| API | REST contract, positive and negative validation | Status codes, payloads and validation errors |
+| Database | Persistence and data integrity | Verify an API/UI change in PostgreSQL |
+| E2E | Complete user journeys across layers | Create/update/delete lifecycle |
+| TEST Smoke | Small set of critical functional checks against TEST | Employee list and core create/update/delete journeys |
+| TEST Regression | Broader functional coverage against TEST | API, DB, UI and E2E regression |
+| Production Smoke | Read-only availability checks | Health endpoints only |
+| Infrastructure | Explicit local-only infrastructure validation | Local PostgreSQL container restart/health |
 
-Known endpoints:
-- TEST frontend: https://qa-crud-lab-test.vercel.app/
-- TEST API: https://qa-crud-lab-api-test.onrender.com
-- Production API: https://qa-crud-lab-api.onrender.com
+### Current suite model
 
-Never run CRUD/destructive tests against Production. Never commit .env files or credentials.
+The current test package documents **89 functional TEST cases** in the Regression suite. TEST Smoke is a focused subset of Regression, not a separate suite to be counted twice.
 
-## QA automation architecture
+| Command (run from \`tests/\`) | Target | Scope |
+|---|---|---|
+| \`npm run test:test-smoke\` | TEST | Four critical checks: one API check and three E2E lifecycle checks |
+| \`npm run test:regression\` | TEST | All functional TEST cases, including TEST Smoke |
+| \`npm test\` | TEST | Alias for Regression |
+| \`npm run test:smoke\` | Production API | Two read-only health checks |
+| \`npm run test:smoke:integration\` | Production API | Narrow read-only JUnit/reporting validation |
+| \`npm run test:infra\` | Local Docker only | Opt-in infrastructure test |
+| \`npm run test:all\` | TEST then local Docker | Regression plus explicitly opted-in local infrastructure test |
 
-Responsibility split:
+**Safety boundaries**
+- Functional CRUD tests must target the dedicated TEST environment.
+- Production Smoke is restricted to read-only health endpoints.
+- The infrastructure test can restart a local PostgreSQL container and must not run in hosted CI.
+- TEST E2E tests use unique records and cleanup logic.
+- Global setup validates approved TEST origins and database configuration before execution.
 
-- **Jira:** test management and control. Stores Test Case definitions, automation references, latest result fields and manual triggers.
-- **GitHub Actions:** orchestration and execution. Receives workflow_dispatch or pull-request events, prepares environments, runs Playwright and starts reporting.
-- **Playwright:** test engine. Selects tests, runs assertions and produces JUnit/HTML/failure evidence.
-- **Jira REST reporter:** updates latest execution fields on mapped Jira Test Cases.
-- **Forge app:** stores individual test history and parent workflow execution records in KVS. It displays per-test Test History on Jira Test Cases and project-wide Workflow Execution Report in Jira project navigation.
-- **PostgreSQL:** application database under test, not the execution-history store.
+See [tests/README.md](tests/README.md) for suite tags, exact test IDs, local configuration and execution details.
 
-    Jira (manual trigger / Test Case)
-          |
-          v
-    GitHub Actions workflow
-          |
-          v
-    Playwright test or suite
-          |
-          +----> JUnit XML / HTML / screenshots / traces
-          |
-          v
-    JUnit reporter
-          |
-          +----> Jira latest result fields
-          |
-          +----> Authenticated Forge webtrigger
-                         |
-                         v
-                      Forge KVS
-                         |
-                         v
-                 Test History on Jira issue
+### Demonstrating failure handling
 
-Each workflow run creates a parent workflow execution record displayed on the project-level Workflow Execution Report page. The current feature branch also adds a Live Readiness page that derives a current TEST evidence view from these records.
+The test package currently retains an intentionally failing UI assertion (\`FE-UI-001\`) as a reporting demonstration. It exercises the failure path: JUnit output, Jira latest-result updates, Forge history and failure evidence. It is a deliberate portfolio fixture, not a claim that the application defect is unresolved. Consequently, a Regression run can contain a failed test by design; reviewers should inspect the test result and evidence rather than treating a red workflow as proof that reporting failed.
 
-## Requirements and test design
+## CI/CD and execution workflows
 
-Requirements live in docs/requirements. The latest known baseline is Employee_Management_Requirements_v1.6.md; verify the repository before revising it. Test case specifications live in docs/test-cases for backend, frontend and E2E behavior.
-
-Stable IDs connect requirements, test specifications, Playwright tests and Jira issues. Examples:
-- BE-POS-001: positive API test.
-- BE-NEG-001: negative API validation test.
-- BE-DB-001: database persistence test.
-- FE-UI-001: frontend UI test.
-- E2E-001: end-to-end lifecycle test.
-
-### How tests are written
-
-Tests use Playwright Test with TypeScript under tests/. Each test name contains its stable ID. API tests use the Playwright request fixture and assert status/body. UI tests use page and accessible locators to exercise the browser. E2E tests combine UI actions with API/database checks. DB tests independently verify persistence and constraints.
-
-Use unique data, clean up records created by tests, and target only the approved TEST environment for mutating tests. Keep assertions meaningful and stable.
-
-### Tags and suite selection
-
-There are exactly two functional suite tags:
-
-| Tag | Meaning |
-|---|---|
-| @test-smoke | Critical functional checks against TEST |
-| @production-smoke | Read-only Production health checks |
-
-@infrastructure is a special local-only marker, not a third functional suite tag. It identifies tests such as BE-DB-006, which can restart the local PostgreSQL Docker container.
-
-Default rule: every functional test without @production-smoke or @infrastructure belongs to TEST Regression. TEST Smoke is a subset of Regression.
-
-Current classification:
-- TEST Smoke: BE-POS-001, E2E-001, E2E-002, E2E-003.
-- Production Smoke: BE-POS-006, BE-POS-007.
-- Infrastructure: BE-DB-006, local only.
-- Regression: all TEST functional tests including Smoke; excludes Production Smoke and infrastructure.
-
-Filtering is implemented in tests/playwright.config.ts.
-
-## Running tests locally
-
-Run from tests/:
-
-    npm ci
-    # Configure an uncommitted .env using .env.example and TEST-only values.
-
-| Command | Purpose |
-|---|---|
-| npm run test:test-smoke | Critical TEST Smoke suite |
-| npm run test:regression | All TEST functional tests including Smoke |
-| npm test | Alias for TEST Regression |
-| npm run test:smoke | Production read-only health checks |
-| npm run test:smoke:integration | Narrow Production JUnit validation |
-| npm run test:infra | Local Docker infrastructure test only |
-| npm run test:api | API regression |
-| npm run test:db | DB persistence spec |
-| npm run test:ui | UI regression |
-| npm run test:e2e | E2E tests |
-| npm run report | Open default Playwright HTML report |
-
-Playwright config requires explicit BASE_URL and TARGET_ENV; TEST runs also require TEST_SUITE. Global setup checks approved origins and TEST DB configuration. See tests/README.md for exact configuration and output paths.
-
-## Git and GitHub workflow
-
-Repository: https://github.com/Muktabar/QA-CRUD-Lab
-
-Recommended lifecycle:
-1. Start from latest main.
-2. Create a focused feature/fix branch.
-3. Commit a small, reviewable change.
-4. Push and open a pull request.
-5. GitHub Actions runs PR Validation.
-6. Review checks and artifacts, fix failures.
-7. Merge after review and successful validation.
-
-PR Validation runs secret-free TypeScript checks. Same-repository PRs also run TEST Smoke. Fork PRs do not receive secrets and skip TEST integration tests.
-
-Do not delete old branches without comparing unique commits and checking open PRs.
-
-## Jira project and navigation
-
-Jira: private Jira Cloud demonstration project (not publicly linked).  
-Project key: QACR  
-Project: QA-CRUD-Lab
-
-Test cases are Jira issues of type Test Case. Custom fields include:
-- Automation Reference: stable ID such as BE-POS-001.
-- Automation Status: Manual / Planned / Automated (implementation status, not run result).
-- Test Layer.
-- Preconditions, Test Steps, Test Data, Expected Result.
-- Latest Automation Result.
-- Last Execution Date.
-- Automation Error Message.
-- Automation Run URL.
-
-The stable Test ID to Jira issue mapping is tests/scripts/jira-test-mapping.json. Examples: BE-POS-001 → QACR-31; FE-UI-001 → QACR-92; BE-POS-006 → QACR-36.
-
-### Single-test trigger
-
-Jira Automation rule “Run Single Automated Test” manually dispatches jira-single-test.yml. It sends the Jira issue key and stable Test ID. The workflow validates the mapping before running. BE-POS-006 and BE-POS-007 run against Production as read-only checks; other supported single tests run against TEST. Infrastructure tests are excluded.
-
-### Suite launchers
-
-- QACR-130: TEST Smoke Suite Launcher.
-- QACR-131: TEST Regression Suite Launcher.
-
-Jira Automation rules dispatch their respective GitHub workflows. These Tasks are triggers, not execution-history containers. Production Smoke remains manually triggered in GitHub Actions.
-
-### Navigation
-
-- Open a Jira Test Case and select its Test History issue-activity tab to see historical executions for that test.
-- Workflow Execution Report is available in QA-CRUD-Lab project navigation. It groups TEST Smoke, TEST Regression and Single Test executions into independently collapsible sections (all collapsed by default), showing GitHub run number, attempt, outcome, test counts, branch, commit and GitHub Actions link. TEST Smoke and TEST Regression have been verified. Jira-triggered TEST Single Test still needs end-to-end verification; Production Smoke reporting is deferred.
-
-## GitHub Actions workflows
-
-Workflow files live in .github/workflows/.
+GitHub Actions workflows live in [\`.github/workflows/\`](.github/workflows/).
 
 | Workflow | Trigger | Purpose |
 |---|---|---|
-| pr-validation.yml | PR to main | Type-check and TEST Smoke for trusted same-repo PR |
-| jira-single-test.yml | Jira Automation dispatch | One allowlisted Test Case |
-| manual-test-smoke.yml | Manual Actions / Jira suite trigger | TEST Smoke |
-| manual-regression.yml | Manual Actions / Jira suite trigger | TEST Regression |
-| manual-smoke.yml | Manual Actions | Production Smoke, read-only |
-| manual-jira-connection-check.yml | Manual | Jira API connectivity |
-| manual-junit-validation.yml | Manual | JUnit output validation |
+| PR Validation | Pull request to \`main\` | TypeScript validation and trusted same-repository TEST Smoke |
+| Jira Single Test Case | Jira Automation dispatch | Execute one allowlisted Test Case |
+| TEST Smoke | Manual, Jira suite trigger or nightly schedule | Critical functional TEST checks |
+| TEST Regression | Manual or Jira suite trigger | Full functional TEST suite |
+| Production Smoke | Manual | Read-only Production health checks |
+| Nightly TEST Smoke Configuration | Manual workflow dispatch | Enable/disable the nightly schedule or change its cron expression |
+| Playwright report publication | Completion of supported main-branch test workflows | Publish browser-hosted report evidence and archive history |
 
-TEST workflows use GitHub Environment test and the TEST API/frontend/database configuration. Production Smoke uses the Production API and only health endpoints. No active nightly schedule is documented in the current workflow set.
+### Nightly TEST Smoke
 
-## Jira reporting and Forge history
+Nightly TEST Smoke is enabled through a repository configuration file and can be managed using the **Nightly TEST Smoke Configuration** workflow. The configuration workflow can:
+- Enable nightly TEST Smoke.
+- Disable nightly TEST Smoke.
+- Update the cron schedule.
 
-After Playwright completes, the reporting step uses if: always() so it can process results even after test failures.
+GitHub Actions cron expressions use **UTC**. The scheduled workflow checks the enabled flag before starting tests; manual TEST Smoke runs remain available even when the nightly schedule is disabled. The current schedule is maintained in \`.github/workflows/manual-test-smoke.yml\`, and the enabled state in \`.github/nightly-test-smoke.json\`.
 
-The reporter:
-1. Reads JUnit XML.
-2. Extracts stable Test IDs from test names/class names.
-3. Maps each ID to a Jira issue using jira-test-mapping.json.
-4. Updates latest result, execution date, failure diagnostic and GitHub Actions URL.
-5. Sends an authenticated per-test record to the Forge webtrigger, including an executionId linking it to its parent workflow run.\n6. Sends one workflow-level parent record with run number, run ID/attempt, workflow type, environment, branch, commit, run URL, timestamps and aggregate test counts.
+The scheduled workflow uses the same TEST environment, Playwright suite, Jira/Forge reporting and evidence upload path as a manual TEST Smoke run. GitHub may delay scheduled events; a manual dispatch validates the test workflow but does not validate the scheduler itself.
 
-Jira Latest Automation Result is a snapshot, not full history. Forge KVS stores separate historical per-test records and parent workflow execution records so a later PASS does not erase an earlier FAIL. The Forge Test History panel displays per-test history on each Test Case; Workflow Execution Report displays workflow-level history in the Jira project.
+## Jira and Forge reporting
 
-Result values include PASSED, FAILED, ERROR and SKIPPED. Jira Automation Status is separate from execution outcome.
+### Per-Test Case: Test History
 
-GitHub Actions artifacts retain HTML, JUnit, screenshots and traces for a limited period (14 days in the listed manual workflows). Forge history is the longer-lived history index.
+Each Test Case keeps its latest automation fields in Jira, including the latest result, execution timestamp, diagnostic message and GitHub Actions run URL. The Forge **Test History** issue-activity panel retains historical executions so a later PASS does not erase an earlier FAIL.
 
-## Configuration and secrets
+### Workflow level: Workflow Execution Report
 
-GitHub Environment test:
-- Variable: BASE_URL.
-- DB secrets: DB_HOST, DB_PORT, DB_NAME, DB_USER, DB_PASSWORD, DB_SSL.
-- Jira secrets: JIRA_BASE_URL, JIRA_EMAIL, JIRA_API_TOKEN.
-- Forge URL variable: FORGE_HISTORY_URL.
-- Forge token secret: FORGE_HISTORY_TOKEN.
+The Forge project page groups workflow records into:
+- TEST Smoke
+- TEST Regression
+- Single Test
 
-Forge stores its ingestion token as an environment variable/secret. The GitHub secret must match. Never commit credentials or paste tokens into source, issue descriptions, screenshots or documentation.
+Each workflow execution record captures identifying and traceability information such as the GitHub run and attempt, workflow type, environment, branch, commit, run URL, timestamps, overall status and aggregate test counts. Individual test records are associated with their parent workflow execution.
 
-## Live Readiness MVP (current feature branch)
+A workflow outcome and a test outcome are different concepts. For example, a test may fail while the reporting steps successfully upload evidence and update Jira/Forge. The UI and stored history keep those facts distinct.
 
-The Forge Live Readiness project page is implemented on `feature/forge-live-readiness-mvp` in the existing Forge app. It currently:
-- Retrieves QACR Test Cases from Jira and workflow execution records from Forge KVS.
-- Uses latest eligible TEST Smoke, TEST Regression or Single Test evidence; Production Smoke and local infrastructure are excluded.
-- Applies a 7-day evidence freshness threshold and reports READY only when every in-scope Test Case has fresh passing evidence.
-- Excludes duplicate/superseded and opt-in/infrastructure Test Cases from the current denominator.
-- Displays linked open Bugs separately; Bugs do not yet block readiness automatically because release impact / criticality is not configured.
-- Shows Test Case, GitHub Actions run and Playwright artifact download links. GitHub artifact links have finite retention and download an artifact; they are not permanent HTML hosting.
+Production Smoke workflow-level reporting is intentionally outside the current MVP.
 
-The branch still requires Forge lint, development deployment and a fresh workflow run to verify report URL ingestion/display. The current MVP does not yet support release/version selection, configurable release scope, Test Criticality, approved exceptions or immutable QA sign-off snapshots.
+### Live Readiness
 
-## Current limitations
+The Live Readiness view is available within the Forge project reporting experience. It uses a shared readiness-data model rather than maintaining a separate set of calculations in each presentation.
 
-- Portfolio pilot/reference architecture, not a production-certified enterprise platform.
-- Hosted test concurrency is limited to protect the shared TEST environment.
-- Infrastructure restart tests are local only.
-- Production testing is read-only.
-- Workflow-level reporting has been exercised for TEST Smoke, TEST Regression and Single Test; Production Smoke workflow-level reporting is deferred.
-- Live Readiness is implemented on the current feature branch but is not yet confirmed deployed/verified.
-- Playwright artifact link is an artifact download, not direct permanent HTML hosting; GitHub artifact retention is finite.
-- Production Smoke currently reports to Jira; verify Forge history ingestion before claiming Production runs are stored in Forge.
-- FE-UI-001 may intentionally contain a failure for demonstration. Check current source before treating a Regression failure as an application defect.
-- Test count changes over time; use actual JUnit output as authority.
+The current MVP:
+- Evaluates eligible TEST execution evidence for the canonical QACR Test Case set.
+- Uses a **7-day evidence freshness threshold**.
+- Uses TEST Smoke, TEST Regression and Single Test evidence.
+- Excludes Production Smoke and local infrastructure runs from readiness evidence.
+- Shows readiness metrics and status distribution, with filters and linked evidence.
+- Surfaces linked open Bugs and approved exceptions as separate readiness context.
+- Links Test Cases to Jira and execution evidence to GitHub/Playwright reports.
 
-## Key files
+A passing result does not erase the historical failure. The current view derives a current state from eligible evidence; the underlying execution history remains intact. Bug links are visible context and are not automatically treated as release blockers by the current MVP. The model is not a full release/version-scoped risk engine.
 
-- tests/README.md — suite and environment instructions.
-- tests/playwright.config.ts — environment and suite filtering.
-- tests/scripts/jira-test-mapping.json — Test ID/Jira issue map.
-- tests/scripts/report-junit-to-jira.mjs — Jira and Forge reporting.
-- .github/workflows/ — CI workflows.
-- qa-crud-lab-test-history/manifest.yml — Forge modules/resources.
-- qa-crud-lab-test-history/src/resolvers/history-ingest.js — authenticated Forge ingestion.
-- qa-crud-lab-test-history/src/resolvers/jira-test-history.js — Test Case history resolver.
-- docs/requirements/ and docs/test-cases/ — requirements and test design.
+### Release Snapshots
 
-For new-chat continuity, also read PROJECT_PLAN_AND_ROADMAP.md.
+Release Snapshots capture a point-in-time readiness assessment. They preserve the assessment and its evidence independently from later Live Readiness changes. A new execution can change the current readiness view, but it must not silently rewrite an existing snapshot.
+
+### HTML reports and evidence archive
+
+The readiness HTML report is generated from the same readiness model used by the Forge view. This keeps the core calculations shared while allowing a browser-friendly report to be published independently.
+
+- [Latest readiness HTML report](https://muktab.github.io/QA-CRUD-Lab/readiness/live-readiness.html)
+- [Readiness report history](https://muktab.github.io/QA-CRUD-Lab/readiness/history/)
+- [Playwright report archive](https://muktab.github.io/QA-CRUD-Lab/reports/)
+
+Playwright reports are published from supported main-branch TEST Smoke, TEST Regression and Single Test workflow runs. The separate GitHub Actions artifact remains useful for raw downloadable output and failure attachments; artifacts have finite retention, while the Pages archive provides stable browser links.
+
+**Publication security matters:** this repository is public. Do not publish raw Jira responses, private issue details, personal information, credentials, internal URLs or production data to GitHub Pages. Public reports must contain only data explicitly approved for public demonstration.
+
+## Environments and deployed endpoints
+
+| Environment | Component | Endpoint |
+|---|---|---|
+| TEST | Frontend | [qa-crud-lab-test.vercel.app](https://qa-crud-lab-test.vercel.app/) |
+| TEST | API | [qa-crud-lab-api-test.onrender.com](https://qa-crud-lab-api-test.onrender.com) |
+| Production | API | [qa-crud-lab-api.onrender.com](https://qa-crud-lab-api.onrender.com) |
+
+The Production API is included to demonstrate read-only availability checks. Do not use it for CRUD or destructive automation.
+
+## Run the tests locally
+
+Prerequisites:
+- Node.js and npm compatible with the lockfile.
+- Access to the approved TEST frontend, API and database.
+- Playwright browser dependencies.
+
+From the repository root:
+
+\`\`\`bash
+cd tests
+npm ci
+\`\`\`
+
+Create an uncommitted \`.env\` file based on [\`tests/.env.example\`](tests/.env.example), using TEST-only values. The test package README explains the required variables and safety checks.
+
+Examples:
+
+\`\`\`bash
+# Critical functional checks against TEST
+npm run test:test-smoke
+
+# Full functional regression against TEST
+npm run test:regression
+
+# Read-only Production health checks
+npm run test:smoke
+
+# Local Docker infrastructure test (can restart the local DB container)
+npm run test:infra
+\`\`\`
+
+Never place credentials in source code or commit \`.env\` files.
+
+## Repository navigation
+
+| Path | Responsibility |
+|---|---|
+| \`frontend/\` | Vite + TypeScript application |
+| \`backend/\` | Express REST API |
+| \`docs/requirements/\` | Versioned application requirements |
+| \`docs/test-cases/\` | Test case specifications |
+| \`tests/api/\` | API automation |
+| \`tests/database/\` | Database persistence tests |
+| \`tests/ui/\` | Browser/UI tests |
+| \`tests/e2e/\` | End-to-end user journeys |
+| \`tests/scripts/jira-test-mapping.json\` | Stable Test ID to Jira issue mapping |
+| \`tests/scripts/report-junit-to-jira.mjs\` | JUnit parsing and Jira/Forge reporting |
+| \`.github/workflows/\` | CI, execution, configuration and publication workflows |
+| \`qa-crud-lab-test-history/\` | Atlassian Forge app |
+| \`PROJECT_PLAN_AND_ROADMAP.md\` | Project decisions, history and next milestones |
+
+## Current status and next milestone
+
+The core portfolio demonstrates the full path from test design to automated execution, Jira/Forge history and release-readiness evidence. The remaining MVP work is focused rather than architectural:
+
+1. Finish the Live Readiness UI polish and correct the tri-state sorting interaction; status filters already work, while sorting is being corrected.
+2. Complete a reliable nightly TEST Smoke scheduled-run verification.
+3. Finish the manual **Publish to Confluence** action using an immutable Release Snapshot, with safe permissions and idempotent page updates.
+4. Verify public report sanitization and complete a final recruiter-facing documentation/demo pass.
+
+See [PROJECT_PLAN_AND_ROADMAP.md](PROJECT_PLAN_AND_ROADMAP.md) for the detailed status and decisions.
+
+---
+
+**Project principle:** demonstrate a coherent, traceable QA engineering workflow. Prefer a working, understandable MVP over unnecessary complexity or features that do not improve the evidence.
