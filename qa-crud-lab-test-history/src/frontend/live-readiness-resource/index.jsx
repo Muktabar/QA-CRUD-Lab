@@ -9,6 +9,7 @@ import ForgeReconciler, {
   Inline,
   Link,
   Lozenge,
+  Pressable,
   SectionMessage,
   Spinner,
   Stack,
@@ -21,13 +22,16 @@ import ForgeReconciler, {
 const PROJECT_KEY = 'QACR';
 const FRESHNESS_DAYS = 7;
 const metricCardStyle = xcss({
-  backgroundColor: 'elevation.surface',
+  backgroundColor: 'elevation.surface.raised',
   borderColor: 'color.border',
   borderWidth: 'border.width',
   borderStyle: 'solid',
   borderRadius: 'radius.small',
   padding: 'space.100',
   width: '32%',
+  minHeight: '112px',
+  ':hover': { backgroundColor: 'elevation.surface.hovered' },
+  ':active': { backgroundColor: 'elevation.surface.pressed' },
 });
 const selectedMetricCardStyle = xcss({
   backgroundColor: 'color.background.selected',
@@ -37,15 +41,37 @@ const selectedMetricCardStyle = xcss({
   borderRadius: 'radius.small',
   padding: 'space.100',
   width: '32%',
+  minHeight: '112px',
+  boxShadow: 'elevation.shadow.raised',
 });
 const layerBreakdownStyle = xcss({
-  backgroundColor: 'elevation.surface',
+  backgroundColor: 'elevation.surface.raised',
   borderRadius: 'radius.small',
   padding: 'space.150',
   width: '32%',
 });
+const statusRowStyle = xcss({
+  width: '100%',
+  backgroundColor: 'elevation.surface.raised',
+  borderColor: 'color.border',
+  borderWidth: 'border.width',
+  borderStyle: 'solid',
+  borderRadius: 'radius.small',
+  padding: 'space.150',
+  ':hover': { backgroundColor: 'elevation.surface.hovered' },
+});
+const expandedStatusStyle = xcss({
+  width: '100%',
+  backgroundColor: 'color.background.selected',
+  borderColor: 'color.border.selected',
+  borderWidth: 'border.width',
+  borderStyle: 'solid',
+  borderRadius: 'radius.small',
+  padding: 'space.150',
+  boxShadow: 'elevation.shadow.raised',
+});
 const executionMetaStyle = xcss({
-  backgroundColor: 'elevation.surface',
+  backgroundColor: 'elevation.surface.raised',
   borderRadius: 'radius.small',
   padding: 'space.150',
   width: '32%',
@@ -436,20 +462,20 @@ function App() {
                 {metricRow.map((metric) => {
                   const selected = activeFilter === metric.key;
                   return (
-                    <Box key={metric.key} xcss={selected ? selectedMetricCardStyle : metricCardStyle}>
-                      <Button
-                        appearance={selected ? 'primary' : 'subtle'}
-                        isSelected={selected}
-                        shouldFitContainer
-                        onClick={() => setActiveFilter(selected ? 'ALL' : metric.key)}
-                      >
-                        <Stack space="space.050" alignInline="start">
-                          <Text>{metric.label}</Text>
-                          <Heading as="h3">{metric.count}</Heading>
-                          <Text>{selected ? '✓ Filter active' : 'Click to filter'}</Text>
-                        </Stack>
-                      </Button>
-                    </Box>
+                    <Pressable
+                      key={metric.key}
+                      xcss={selected ? selectedMetricCardStyle : metricCardStyle}
+                      onClick={() => setActiveFilter(selected ? 'ALL' : metric.key)}
+                    >
+                      <Stack space="space.100" alignInline="start">
+                        <Inline alignBlock="center" space="space.050">
+                          <Text weight="semibold">{metric.label}</Text>
+                          {selected && <Lozenge appearance="inprogress">Active</Lozenge>}
+                        </Inline>
+                        <Heading as="h2">{metric.count}</Heading>
+                        <Text color="color.text.subtle">{selected ? 'Click to clear filter' : 'Click to filter'}</Text>
+                      </Stack>
+                    </Pressable>
                   );
                 })}
               </Inline>
@@ -469,14 +495,18 @@ function App() {
               const expanded = expandedStatus === item.key;
               return (
                 <Stack key={item.key} space="space.100">
-                  <Button
-                    appearance={expanded ? 'primary' : 'subtle'}
-                    isSelected={expanded}
-                    shouldFitContainer
+                  <Pressable
+                    xcss={expanded ? expandedStatusStyle : statusRowStyle}
                     onClick={() => setExpandedStatus(expanded ? '' : item.key)}
                   >
-                    {item.label} · {item.count} ({item.percent}%) {expanded ? '−' : '+'}
-                  </Button>
+                    <Inline alignBlock="center" spread="space-between">
+                      <Inline alignBlock="center" space="space.100">
+                        <Text weight="semibold">{item.label}</Text>
+                        <Text color="color.text.subtle">{item.count} ({item.percent}%)</Text>
+                      </Inline>
+                      <Text color="color.text.subtle">{expanded ? '−' : '+'}</Text>
+                    </Inline>
+                  </Pressable>
                   {expanded && (
                     <Inline space="space.100" alignBlock="stretch">
                       {item.layers.map((layer) => (
