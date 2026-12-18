@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
   schedule:
     # GitHub Actions schedules use UTC. Default: 02:00 UTC every night.
-    - cron: '0 21 * * *'
+    - cron: '15 21 * * *'
 permissions:
   contents: read
 
