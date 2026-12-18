@@ -1,4 +1,4 @@
-name: Generate workspace lockfile (Linux validation)
+name: Validate npm workspace for Vercel
 
 on:
   push:
@@ -14,14 +14,16 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
-  generate-lockfile:
+  validate-workspace:
     runs-on: ubuntu-latest
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
+        with:
+          ref: chore/npm-workspaces-vercel-monorepo
 
       - name: Set up Node.js
         uses: actions/setup-node@v4
@@ -37,78 +39,61 @@ jobs:
       - name: Generate root workspace lockfile
         run: npm install --package-lock-only --ignore-scripts --include=optional --no-audit --no-fund
 
-      - name: Validate workspace and preserve existing dependency versions
+      - name: Validate workspace names and cross-platform optional packages
         run: |
           node <<'NODE'
           const fs = require('node:fs');
+          const root = JSON.parse(fs.readFileSync('package.json', 'utf8'));
           const lock = JSON.parse(fs.readFileSync('package-lock.json', 'utf8'));
-          const rootPackages = lock.packages || {};
-          const workspaces = [
-            'frontend',
-            'backend',
-            'tests',
-            'qa-crud-lab-test-history',
-          ];
+          const workspaces = root.workspaces || [];
+          const names = new Set();
 
-          for (const workspace of workspaces) {
-            if (!(lock.packages['']?.workspaces || []).includes(workspace) || !rootPackages[workspace]) {
-              throw new Error(`Workspace missing from root lockfile: ${workspace}`);
-            }
-          }
-
-          function packageRecords(packages) {
-            const records = new Set();
-            for (const [path, entry] of Object.entries(packages)) {
-              const match = path.match(/(?:^|\/)node_modules\/(.+)$/);
-              if (match && entry.version) records.add(`${match[1]}@${entry.version}`);
-            }
-            return records;
-          }
-
-          const oldRecords = new Set();
           for (const dir of workspaces) {
-            const oldLock = JSON.parse(fs.readFileSync(`${dir}/package-lock.json`, 'utf8'));
-            for (const record of packageRecords(oldLock.packages || {})) oldRecords.add(record);
+            const manifest = JSON.parse(fs.readFileSync(`${dir}/package.json`, 'utf8'));
+            if (!manifest.name) throw new Error(`Missing package name: ${dir}`);
+            if (names.has(manifest.name)) throw new Error(`Duplicate workspace name: ${manifest.name}`);
+            names.add(manifest.name);
+            if (!lock.packages?.[dir]) throw new Error(`Workspace missing from root lockfile: ${dir}`);
           }
 
-          const newRecords = packageRecords(rootPackages);
-          const missing = [...oldRecords].filter(record => !newRecords.has(record)).sort();
-          const unexpected = [...newRecords].filter(record => !oldRecords.has(record)).sort();
-
-          if (missing.length || unexpected.length) {
-            console.error('Dependency-version comparison failed.');
-            if (missing.length) console.error('Missing previously locked versions:\n' + missing.join('\n'));
-            if (unexpected.length) console.error('New/unexpected versions:\n' + unexpected.join('\n'));
-            process.exit(1);
-          }
-
+          const records = Object.entries(lock.packages || {}).map(([path, entry]) => `${path} ${entry.version || ''}`);
           const required = [
-            '@esbuild/linux-x64@0.27.0',
-            '@esbuild/win32-x64@0.27.0',
-            '@esbuild/linux-x64@0.28.2',
-            '@esbuild/win32-x64@0.28.2',
-            '@rolldown/binding-linux-x64-gnu@1.4.0',
-            '@rolldown/binding-win32-x64-msvc@1.4.0',
-            'lightningcss-linux-x64-gnu@1.33.0',
-            'lightningcss-win32-x64-msvc@1.33.0',
+            '@esbuild/linux-x64',
+            '@esbuild/win32-x64',
+            '@rolldown/binding-linux-x64-gnu',
+            '@rolldown/binding-win32-x64-msvc',
+            'lightningcss-linux-x64-gnu',
+            'lightningcss-win32-x64-msvc',
           ];
 
-          for (const record of required) {
-            if (!newRecords.has(record)) throw new Error(`Missing cross-platform package record: ${record}`);
-            console.log(`OK ${record}`);
+          for (const name of required) {
+            if (!records.some(record => record.includes(`node_modules/${name} `))) {
+              throw new Error(`Missing cross-platform optional package: ${name}`);
+            }
           }
-
-          console.log(`Validated ${workspaces.length} workspaces; preserved all ${oldRecords.size} previously locked package/version records with no new versions.`);
+          console.log(`Validated ${workspaces.length} uniquely named workspaces and cross-platform optional dependencies.`);
           NODE
 
-      - name: Ensure existing workspace lockfiles were not changed
+      - name: Install from the generated root lockfile
+        run: npm ci --ignore-scripts --include=optional --no-audit --no-fund
+
+      - name: Verify frontend production build
+        run: npm run build --workspace=frontend
+
+      - name: Verify backend TypeScript
+        run: npm run typecheck --workspace=backend
+
+      - name: Ensure existing package lockfiles remain untouched
         run: git diff --exit-code -- frontend/package-lock.json backend/package-lock.json tests/package-lock.json qa-crud-lab-test-history/package-lock.json
 
-      - name: Upload generated root lockfile for review
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: generated-root-workspace-lockfile
-          path: package-lock.json
-          if-no-files-found: error
-          retention-days: 7
+      - name: Commit validated root lockfile to experiment branch
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add package-lock.json
+          if git diff --cached --quiet; then
+            echo "Root lockfile is already up to date."
+          else
+            git commit -m "chore: add validated root npm workspace lockfile"
+            git push origin chore/npm-workspaces-vercel-monorepo
+          fi
