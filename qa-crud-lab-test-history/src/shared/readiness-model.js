@@ -86,7 +86,8 @@ export function calculateReadinessReport({
   jiraBaseUrl = '',
   freshnessDays = 7,
 } = {}) {
-  // The caller supplies the evaluation timestamp so this calculation stays deterministic.\n  const now = generatedAt ? Date.parse(generatedAt) : 0;
+  // The caller supplies the evaluation timestamp so this calculation stays deterministic.
+  const now = generatedAt ? Date.parse(generatedAt) : 0;
   const latestByIssue = new Map();
 
   for (const workflow of workflowRecords) {
