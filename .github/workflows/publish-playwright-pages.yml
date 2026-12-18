@@ -1,4 +1,4 @@
-name: Publish Playwright Report to GitHub Pages
+name: Publish Playwright HTML Report to GitHub Pages
 
 on:
   workflow_run:
@@ -19,7 +19,7 @@ concurrency:
 
 jobs:
   publish:
-    name: Publish sanitized Playwright summary
+    name: Publish interactive Playwright report and sanitized summary
     if: >-
       github.event.workflow_run.head_branch == 'main' &&
       (github.event.workflow_run.conclusion == 'success' ||
@@ -27,10 +27,24 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       actions: read
+      contents: write
       pages: write
       id-token: write
 
     steps:
+      - name: Checkout persistent report archive
+        uses: actions/checkout@v4
+        with:
+          ref: playwright-report-archive
+          path: report-history
+
+      - name: Restore previously published reports
+        run: |
+          mkdir -p public-site/reports
+          if [ -d report-history/reports ]; then
+            cp -a report-history/reports/. public-site/reports/
+          fi
+
       - name: Download report artifact from the completed test run
         uses: actions/download-artifact@v4
         with:
@@ -55,6 +69,7 @@ jobs:
           import os
           import pathlib
           import re
+          import shutil
           import xml.etree.ElementTree as ET
 
           root = pathlib.Path("downloaded-artifacts")
@@ -63,6 +78,15 @@ jobs:
               raise SystemExit(
                   f"Expected exactly one JUnit XML file in the uploaded artifact; found {len(junit_files)}."
               )
+
+          report_indexes = [p for p in root.rglob('index.html') if p.parent.name.startswith('playwright-report')]
+          if len(report_indexes) != 1:
+              raise SystemExit(f'Expected exactly one Playwright HTML report index; found {len(report_indexes)}.')
+          report_destination = pathlib.Path('public-site') / 'reports' / os.environ['SOURCE_RUN_ID']
+          report_destination.parent.mkdir(parents=True, exist_ok=True)
+          if report_destination.exists():
+              shutil.rmtree(report_destination)
+          shutil.copytree(report_indexes[0].parent, report_destination)
 
           xml_root = ET.parse(junit_files[0]).getroot()
           cases = list(xml_root.iter("testcase"))
@@ -151,8 +175,9 @@ jobs:
               </table>
             </section>
             <footer>
+              <a href="/QA-CRUD-Lab/reports/{safe(os.environ["SOURCE_RUN_ID"])}/index.html">Open interactive Playwright HTML report</a> ·
               <a href="{safe(run_url)}">Open original GitHub Actions run</a>.
-              This page is a public summary, not the full interactive Playwright report.
+              This public report includes test details and failure attachments; keep secrets and personal data out of test inputs.
             </footer>
           </body>
           </html>"""
@@ -161,6 +186,23 @@ jobs:
           site.mkdir(exist_ok=True)
           (site / "index.html").write_text(document, encoding="utf-8")
           PY
+
+      - name: Persist report history
+        env:
+          SOURCE_RUN_ID: ${{ github.event.workflow_run.id }}
+        run: |
+          mkdir -p report-history/reports
+          cp -a public-site/reports/. report-history/reports/
+          cd report-history
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add reports
+          if git diff --cached --quiet; then
+            echo "No report archive changes to commit."
+          else
+            git commit -m "Archive Playwright HTML report for run ${SOURCE_RUN_ID}"
+            git push origin HEAD:playwright-report-archive
+          fi
 
       - name: Configure GitHub Pages
         uses: actions/configure-pages@v5
