@@ -310,7 +310,7 @@ resolver.define('deleteReleaseSnapshot', async (req) => {
   }
 
   const id = String(req.payload?.id ?? '');
-  if (!/^release-snapshot#QACR#\\d{13}#[0-9a-f-]{36}$/i.test(id)) {
+  if (!/^release-snapshot#QACR#\d{13}#[0-9a-f-]{36}$/i.test(id)) {
     throw new Error('Invalid Release Snapshot identifier.');
   }
 
