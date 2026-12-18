@@ -214,6 +214,15 @@ function App() {
     }
   }, [projectKey]);
 
+  const report = useMemo(() => calculateReadinessReport({
+    issues,
+    workflowRecords,
+    exceptions,
+    generatedAt,
+    jiraBaseUrl,
+    freshnessDays: FRESHNESS_DAYS,
+  }), [issues, workflowRecords, exceptions, generatedAt, jiraBaseUrl]);
+
   const addException = useCallback(async () => {
     setExceptionError('');
     setSavingException(true);
@@ -268,14 +277,7 @@ function App() {
     loadData();
   }, [loadData]);
 
-  const report = useMemo(() => calculateReadinessReport({
-    issues,
-    workflowRecords,
-    exceptions,
-    generatedAt,
-    jiraBaseUrl,
-    freshnessDays: FRESHNESS_DAYS,
-  }), [issues, workflowRecords, exceptions, generatedAt, jiraBaseUrl]);
+
 
   const executionBreakdown = useMemo(() => {
     const definitions = [
