@@ -323,7 +323,40 @@ resolver.define('getReleaseSnapshot', async (req) => {
 const READINESS_REPORT_REPOSITORY = 'Muktabar/QA-CRUD-Lab';
 const READINESS_REPORT_BRANCH = 'playwright-report-archive';
 const READINESS_REPORT_PATH = 'readiness/live-readiness.html';
+const READINESS_REPORT_HISTORY_PATH = 'readiness/history';
 const READINESS_REPORT_URL = 'https://muktabar.github.io/QA-CRUD-Lab/readiness/live-readiness.html';
+const READINESS_REPORT_HISTORY_URL = 'https://muktabar.github.io/QA-CRUD-Lab/readiness/history/';
+
+async function putReadinessReportFile(apiBase, headers, path, html, message, allowUpdate) {
+  let existingSha;
+  if (allowUpdate) {
+    const existingResponse = await fetch(
+      apiBase + '/contents/' + path + '?ref=' + encodeURIComponent(READINESS_REPORT_BRANCH),
+      { headers }
+    );
+    if (existingResponse.ok) {
+      existingSha = (await existingResponse.json()).sha;
+    } else if (existingResponse.status !== 404) {
+      throw new Error('Unable to inspect readiness report file on GitHub (HTTP ' + existingResponse.status + ').');
+    }
+  }
+
+  const writeResponse = await fetch(apiBase + '/contents/' + path, {
+    method: 'PUT',
+    headers,
+    body: JSON.stringify({
+      message,
+      content: Buffer.from(html, 'utf8').toString('base64'),
+      branch: READINESS_REPORT_BRANCH,
+      ...(existingSha ? { sha: existingSha } : {}),
+    }),
+  });
+  if (!writeResponse.ok) {
+    const details = await writeResponse.text();
+    console.error('GitHub readiness report write failed:', path, writeResponse.status, details.slice(0, 500));
+    throw new Error('GitHub could not store readiness report file ' + path + ' (HTTP ' + writeResponse.status + ').');
+  }
+}
 
 resolver.define('publishLiveReadinessReport', async (req) => {
   if (req.context?.extension?.project?.key !== 'QACR') {
@@ -359,32 +392,30 @@ resolver.define('publishLiveReadinessReport', async (req) => {
     throw new Error('GitHub workflow lookup failed (HTTP ' + workflowResponse.status + '). Check the Forge app log for the GitHub API response details.');
   }
 
-  const contentUrl = apiBase + '/contents/' + READINESS_REPORT_PATH +
-    '?ref=' + encodeURIComponent(READINESS_REPORT_BRANCH);
-  const existingResponse = await fetch(contentUrl, { headers });
-  let existingSha;
-  if (existingResponse.ok) {
-    existingSha = (await existingResponse.json()).sha;
-  } else if (existingResponse.status !== 404) {
-    throw new Error('Unable to inspect the existing readiness report on GitHub (HTTP ' + existingResponse.status + ').');
-  }
+  const timestamp = new Date().toISOString()
+    .replace(/[-:.]/g, '')
+    .replace('T', '-')
+    .replace('Z', '');
+  const archivedPath = READINESS_REPORT_HISTORY_PATH + '/' + timestamp + '.html';
 
-  const content = Buffer.from(html, 'utf8').toString('base64');
-  const writeResponse = await fetch(apiBase + '/contents/' + READINESS_REPORT_PATH, {
-    method: 'PUT',
+  // Store the immutable historical copy first. The stable latest URL is updated
+  // separately so existing dashboard links continue to work.
+  await putReadinessReportFile(
+    apiBase,
     headers,
-    body: JSON.stringify({
-      message: 'Publish Live Readiness HTML report',
-      content,
-      branch: READINESS_REPORT_BRANCH,
-      ...(existingSha ? { sha: existingSha } : {}),
-    }),
-  });
-  if (!writeResponse.ok) {
-    const details = await writeResponse.text();
-    console.error('GitHub readiness report write failed:', writeResponse.status, details.slice(0, 500));
-    throw new Error('GitHub could not store the readiness report (HTTP ' + writeResponse.status + ').');
-  }
+    archivedPath,
+    html,
+    'Archive Live Readiness HTML report ' + timestamp,
+    false
+  );
+  await putReadinessReportFile(
+    apiBase,
+    headers,
+    READINESS_REPORT_PATH,
+    html,
+    'Publish latest Live Readiness HTML report',
+    true
+  );
 
   const dispatchResponse = await fetch(
     apiBase + '/actions/workflows/publish-readiness-pages.yml/dispatches',
@@ -396,10 +427,14 @@ resolver.define('publishLiveReadinessReport', async (req) => {
   );
   if (!dispatchResponse.ok) {
     console.error('GitHub Pages workflow dispatch failed:', dispatchResponse.status);
-    throw new Error('The report was stored, but GitHub Pages deployment could not be started (HTTP ' + dispatchResponse.status + ').');
+    throw new Error('The reports were stored, but GitHub Pages deployment could not be started (HTTP ' + dispatchResponse.status + ').');
   }
 
-  return { url: READINESS_REPORT_URL, status: 'deployment-started' };
+  return {
+    url: READINESS_REPORT_URL,
+    archivedUrl: 'https://muktabar.github.io/QA-CRUD-Lab/' + archivedPath,
+    historyUrl: READINESS_REPORT_HISTORY_URL,
+    status: 'deployment-started',
+  };
 });
-
 export const handler = resolver.getDefinitions();
