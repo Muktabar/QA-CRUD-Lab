@@ -3,6 +3,7 @@ import { invoke, requestJira } from '@forge/bridge';
 
 import ForgeReconciler, {
   Button,
+  Box,
   DynamicTable,
   Heading,
   Inline,
@@ -14,10 +15,41 @@ import ForgeReconciler, {
   Text,
   Textfield,
   useProductContext,
+  xcss,
 } from '@forge/react';
 
 const PROJECT_KEY = 'QACR';
 const FRESHNESS_DAYS = 7;
+const metricCardStyle = xcss({
+  backgroundColor: 'elevation.surface',
+  borderColor: 'color.border',
+  borderWidth: 'border.width',
+  borderStyle: 'solid',
+  borderRadius: 'radius.small',
+  padding: 'space.100',
+  width: '32%',
+});
+const selectedMetricCardStyle = xcss({
+  backgroundColor: 'color.background.selected',
+  borderColor: 'color.border.selected',
+  borderWidth: 'border.width',
+  borderStyle: 'solid',
+  borderRadius: 'radius.small',
+  padding: 'space.100',
+  width: '32%',
+});
+const layerBreakdownStyle = xcss({
+  backgroundColor: 'elevation.surface',
+  borderRadius: 'radius.small',
+  padding: 'space.150',
+  width: '32%',
+});
+const executionMetaStyle = xcss({
+  backgroundColor: 'elevation.surface',
+  borderRadius: 'radius.small',
+  padding: 'space.150',
+  width: '32%',
+});
 const JIRA_FIELDS = [
   'summary',
   'issuetype',
@@ -130,6 +162,7 @@ function App() {
   const [truncated, setTruncated] = useState(false);
   const [searchTerm, setSearchTerm] = useState('');
   const [activeFilter, setActiveFilter] = useState('ALL');
+  const [expandedStatus, setExpandedStatus] = useState('PASSED');
 
   const loadData = useCallback(async () => {
     if (projectKey !== PROJECT_KEY) {
@@ -286,17 +319,36 @@ function App() {
   }, [issues, workflowRecords, generatedAt]);
 
   const executionBreakdown = useMemo(() => {
-    const values = [
-      { key: 'PASSED', label: 'Passed', count: report.rows.filter((row) => row.status === 'PASSED').length },
-      { key: 'FAILED', label: 'Failed', count: report.counts.failed },
-      { key: 'ERROR', label: 'Errors', count: report.counts.errors },
-      { key: 'NOT EXECUTED', label: 'Not executed', count: report.counts.missing },
+    const definitions = [
+      { key: 'PASSED', label: 'Passed', matches: (row) => row.status === 'PASSED' },
+      { key: 'FAILED', label: 'Failed', matches: (row) => row.status === 'FAILED' },
+      { key: 'ERROR', label: 'Errors', matches: (row) => row.status === 'ERROR' },
+      { key: 'NOT EXECUTED', label: 'Not executed', matches: (row) => row.status === 'NOT EXECUTED' },
     ];
-    return values.map((item) => ({
-      ...item,
-      percent: report.counts.total ? Math.round((item.count / report.counts.total) * 100) : 0,
-      bar: '█'.repeat(report.counts.total ? Math.round((item.count / report.counts.total) * 20) : 0),
-    }));
+    const layerNames = [...new Set(report.rows.map((row) => String(row.layer || 'Unknown').trim() || 'Unknown'))]
+      .sort((a, b) => {
+        const order = ['Database', 'API', 'UI'];
+        const aIndex = order.indexOf(a);
+        const bIndex = order.indexOf(b);
+        if (aIndex !== -1 || bIndex !== -1) {
+          return (aIndex === -1 ? order.length : aIndex) - (bIndex === -1 ? order.length : bIndex);
+        }
+        return a.localeCompare(b);
+      });
+
+    return definitions.map((definition) => {
+      const matchingRows = report.rows.filter(definition.matches);
+      return {
+        ...definition,
+        count: matchingRows.length,
+        percent: report.counts.total ? Math.round((matchingRows.length / report.counts.total) * 100) : 0,
+        layers: layerNames.map((layer) => ({
+          name: layer,
+          count: matchingRows.filter((row) => (String(row.layer || 'Unknown').trim() || 'Unknown') === layer).length,
+          total: report.rows.filter((row) => (String(row.layer || 'Unknown').trim() || 'Unknown') === layer).length,
+        })),
+      };
+    });
   }, [report]);
 
   const filteredRows = useMemo(() => {
@@ -368,41 +420,106 @@ function App() {
 
           <Stack space="space.150">
             <Heading as="h2">Quality overview</Heading>
-            <Inline space="space.100" alignBlock="start" spread="space-between">
-              <Button appearance={activeFilter === 'PASSED' ? 'primary' : 'subtle'} onClick={() => setActiveFilter(activeFilter === 'PASSED' ? 'ALL' : 'PASSED')}>{report.counts.passed} Passed</Button>
-              <Button appearance={activeFilter === 'FAILED' ? 'primary' : 'subtle'} onClick={() => setActiveFilter(activeFilter === 'FAILED' ? 'ALL' : 'FAILED')}>{report.counts.failed} Failed</Button>
-              <Button appearance={activeFilter === 'ERROR' ? 'primary' : 'subtle'} onClick={() => setActiveFilter(activeFilter === 'ERROR' ? 'ALL' : 'ERROR')}>{report.counts.errors} Errors</Button>
-              <Button appearance={activeFilter === 'NOT EXECUTED' ? 'primary' : 'subtle'} onClick={() => setActiveFilter(activeFilter === 'NOT EXECUTED' ? 'ALL' : 'NOT EXECUTED')}>{report.counts.missing} Missing</Button>
-              <Button appearance={activeFilter === 'STALE' ? 'primary' : 'subtle'} onClick={() => setActiveFilter(activeFilter === 'STALE' ? 'ALL' : 'STALE')}>{report.counts.stale} Stale</Button>
-              <Button appearance={activeFilter === 'OPEN BUGS' ? 'primary' : 'subtle'} onClick={() => setActiveFilter(activeFilter === 'OPEN BUGS' ? 'ALL' : 'OPEN BUGS')}>{report.counts.openBugLinks} Open Bugs</Button>
-            </Inline>
+            {[
+              [
+                { key: 'PASSED', label: 'Passed', count: report.counts.passed },
+                { key: 'FAILED', label: 'Failed', count: report.counts.failed },
+                { key: 'ERROR', label: 'Errors', count: report.counts.errors },
+              ],
+              [
+                { key: 'NOT EXECUTED', label: 'Missing', count: report.counts.missing },
+                { key: 'STALE', label: 'Stale', count: report.counts.stale },
+                { key: 'OPEN BUGS', label: 'Open Bugs', count: report.counts.openBugLinks },
+              ],
+            ].map((metricRow, rowIndex) => (
+              <Inline key={rowIndex} space="space.100" alignBlock="stretch">
+                {metricRow.map((metric) => {
+                  const selected = activeFilter === metric.key;
+                  return (
+                    <Box key={metric.key} xcss={selected ? selectedMetricCardStyle : metricCardStyle}>
+                      <Button
+                        appearance={selected ? 'primary' : 'subtle'}
+                        isSelected={selected}
+                        shouldFitContainer
+                        onClick={() => setActiveFilter(selected ? 'ALL' : metric.key)}
+                      >
+                        <Stack space="space.050" alignInline="start">
+                          <Text>{metric.label}</Text>
+                          <Heading as="h3">{metric.count}</Heading>
+                          <Text>{selected ? '✓ Filter active' : 'Click to filter'}</Text>
+                        </Stack>
+                      </Button>
+                    </Box>
+                  );
+                })}
+              </Inline>
+            ))}
             <Text>
-              Select a metric to filter the evidence table. Stale is a freshness condition and can overlap with an execution result; open Bugs are informational and do not currently block readiness.
+              {activeFilter === 'ALL'
+                ? 'Select a metric to filter the evidence table.'
+                : 'Active filter: ' + activeFilter + '. Select the card again to clear it.'}
+              {' '}Stale is a freshness condition and can overlap with an execution result; open Bugs are informational and do not currently block readiness.
             </Text>
           </Stack>
 
           <Stack space="space.100">
             <Heading as="h2">Execution distribution</Heading>
-            <Text>Latest recorded execution result per Test Case. Freshness is tracked separately.</Text>
-            {executionBreakdown.map((item) => (
-              <Stack key={item.key} space="space.050">
-                <Inline alignBlock="center" spread="space-between">
-                  <Text>{item.label}</Text>
-                  <Text>{item.count} ({item.percent}%)</Text>
-                </Inline>
-                <Text>{item.bar || '—'}</Text>
-              </Stack>
-            ))}
+            <Text>Expand a result to see its breakdown by test layer. Each layer shows matching cases / total cases in that layer.</Text>
+            {executionBreakdown.map((item) => {
+              const expanded = expandedStatus === item.key;
+              return (
+                <Stack key={item.key} space="space.100">
+                  <Button
+                    appearance={expanded ? 'primary' : 'subtle'}
+                    isSelected={expanded}
+                    shouldFitContainer
+                    onClick={() => setExpandedStatus(expanded ? '' : item.key)}
+                  >
+                    {item.label} · {item.count} ({item.percent}%) {expanded ? '−' : '+'}
+                  </Button>
+                  {expanded && (
+                    <Inline space="space.100" alignBlock="stretch">
+                      {item.layers.map((layer) => (
+                        <Box key={layer.name} xcss={layerBreakdownStyle}>
+                          <Stack space="space.050">
+                            <Text>{layer.name}</Text>
+                            <Heading as="h3">{layer.count} / {layer.total}</Heading>
+                            <Text>{layer.total ? Math.round((layer.count / layer.total) * 100) : 0}% of layer</Text>
+                          </Stack>
+                        </Box>
+                      ))}
+                    </Inline>
+                  )}
+                </Stack>
+              );
+            })}
           </Stack>
 
           <Stack space="space.100">
             <Heading as="h2">Latest execution</Heading>
             {report.latestWorkflow ? (
               <>
-                <Inline space="space.200" alignBlock="center">
-                  <Text>Workflow: {report.latestWorkflow.workflowName || report.latestWorkflow.workflowType}</Text>
-                  <Text>Result: {report.latestWorkflow.workflowStatus || 'Unknown'}</Text>
-                  <Text>Started: {formatDate(report.latestWorkflow.startedAt)}</Text>
+                <Inline space="space.100" alignBlock="stretch">
+                  <Box xcss={executionMetaStyle}>
+                    <Stack space="space.050">
+                      <Text>Workflow</Text>
+                      <Text>{report.latestWorkflow.workflowName || report.latestWorkflow.workflowType}</Text>
+                    </Stack>
+                  </Box>
+                  <Box xcss={executionMetaStyle}>
+                    <Stack space="space.050">
+                      <Text>Result</Text>
+                      <Lozenge appearance={report.latestWorkflow.workflowStatus === 'SUCCESS' ? 'success' : report.latestWorkflow.workflowStatus === 'FAILURE' ? 'removed' : 'default'}>
+                        {report.latestWorkflow.workflowStatus || 'Unknown'}
+                      </Lozenge>
+                    </Stack>
+                  </Box>
+                  <Box xcss={executionMetaStyle}>
+                    <Stack space="space.050">
+                      <Text>Started</Text>
+                      <Text>{formatDate(report.latestWorkflow.startedAt)}</Text>
+                    </Stack>
+                  </Box>
                 </Inline>
                 <Inline space="space.200" alignBlock="center">
                   {report.latestWorkflow.reportUrl && <Link href={report.latestWorkflow.reportUrl} openNewTab>Latest Playwright HTML report</Link>}
