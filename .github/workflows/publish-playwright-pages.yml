@@ -60,6 +60,7 @@ jobs:
           import os
           import pathlib
           import shutil
+          import subprocess
           import urllib.request
           import zipfile
           import xml.etree.ElementTree as ET
@@ -94,14 +95,17 @@ jobs:
 
           selected = None
           for artifact in candidates:
-              artifact_request = urllib.request.Request(
-                  artifact["archive_download_url"],
-                  headers={"Authorization": f"Bearer {token}", "Accept": "application/vnd.github+json"},
-              )
               try:
-                  with urllib.request.urlopen(artifact_request) as response:
-                      archive_path = root / f"{artifact['id']}.zip"
-                      archive_path.write_bytes(response.read())
+                  archive_path = root / f"{artifact['id']}.zip"
+                  # Use GitHub CLI for the artifact ZIP endpoint so its authenticated
+                  # redirect handling can retrieve GitHub's temporary blob-storage URL.
+                  with archive_path.open("wb") as output:
+                      subprocess.run(
+                          ["gh", "api", f"repos/{repository}/actions/artifacts/{artifact['id']}/zip"],
+                          check=True,
+                          stdout=output,
+                          stderr=subprocess.PIPE,
+                      )
                   with zipfile.ZipFile(archive_path) as archive:
                       names = archive.namelist()
                       junit_names = [name for name in names if name.endswith("junit.xml")]
