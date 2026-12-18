@@ -151,6 +151,13 @@ function App() {
   const [publishingReadinessReport, setPublishingReadinessReport] = useState(false);
   const [publishedReadinessUrl, setPublishedReadinessUrl] = useState('');
   const [publishReadinessError, setPublishReadinessError] = useState('');
+  const [releaseName, setReleaseName] = useState('');
+  const [releaseSnapshots, setReleaseSnapshots] = useState([]);
+  const [selectedSnapshot, setSelectedSnapshot] = useState(null);
+  const [loadingSnapshots, setLoadingSnapshots] = useState(false);
+  const [creatingSnapshot, setCreatingSnapshot] = useState(false);
+  const [snapshotError, setSnapshotError] = useState('');
+
 
   const loadData = useCallback(async () => {
     if (projectKey !== PROJECT_KEY) {
@@ -263,6 +270,54 @@ function App() {
     }
   }, [report, exceptions]);
 
+
+  const loadReleaseSnapshots = useCallback(async () => {
+    if (projectKey !== PROJECT_KEY) return;
+    setLoadingSnapshots(true);
+    try {
+      const response = await invoke('getReleaseSnapshots');
+      setReleaseSnapshots(response.snapshots ?? []);
+    } catch (err) {
+      setSnapshotError(err?.message || 'Unable to load Release Snapshots.');
+    } finally {
+      setLoadingSnapshots(false);
+    }
+  }, [projectKey]);
+
+  const createReleaseSnapshot = useCallback(async () => {
+    setSnapshotError('');
+    setCreatingSnapshot(true);
+    try {
+      const response = await invoke('createReleaseSnapshot', { releaseName, report, exceptions });
+      const snapshot = response.snapshot;
+      setSelectedSnapshot(snapshot);
+      setReleaseSnapshots((previous) => [{
+        id: snapshot.id,
+        releaseName: snapshot.releaseName,
+        readiness: snapshot.readiness,
+        createdAt: snapshot.createdAt,
+        createdBy: snapshot.createdBy,
+        counts: snapshot.counts,
+        testCaseCount: snapshot.rows.length + snapshot.exceptionRows.length,
+      }, ...previous.filter((item) => item.id !== snapshot.id)].slice(0, 25));
+      setReleaseName('');
+    } catch (err) {
+      setSnapshotError(err?.message || 'Unable to create the Release Snapshot.');
+    } finally {
+      setCreatingSnapshot(false);
+    }
+  }, [releaseName, report, exceptions]);
+
+  const openReleaseSnapshot = useCallback(async (id) => {
+    setSnapshotError('');
+    try {
+      const response = await invoke('getReleaseSnapshot', { id });
+      setSelectedSnapshot(response.snapshot);
+    } catch (err) {
+      setSnapshotError(err?.message || 'Unable to open the Release Snapshot.');
+    }
+  }, []);
+
   const removeException = useCallback(async (issueKey) => {
     setExceptionError('');
     try {
@@ -275,7 +330,8 @@ function App() {
 
   useEffect(() => {
     loadData();
-  }, [loadData]);
+    loadReleaseSnapshots();
+  }, [loadData, loadReleaseSnapshots]);
 
 
 
@@ -660,6 +716,131 @@ function App() {
             </Inline>
             {publishReadinessError && <SectionMessage appearance="error"><Text>{publishReadinessError}</Text></SectionMessage>}
             <Text color="color.text.subtle">The published report is publicly accessible through this repository's GitHub Pages site.</Text>
+          </Stack>
+
+
+          <Stack space="space.150">
+            <Heading as="h2">Release Snapshots</Heading>
+            <Text>
+              Create an immutable record of the current readiness result, Test Case evidence,
+              freshness threshold, exceptions and latest eligible workflow. Later Jira changes
+              will not modify an existing snapshot.
+            </Text>
+            <Textfield
+              name="release-name"
+              placeholder="Release name (e.g. 1.0.0, Sprint 12, Release Candidate)"
+              value={releaseName}
+              onChange={(event) => setReleaseName(event.target.value)}
+            />
+            <Inline alignBlock="center" space="space.100">
+              <Button appearance="primary" onClick={createReleaseSnapshot}
+                isDisabled={creatingSnapshot || refreshing || loading || !report.generatedAt}>
+                {creatingSnapshot ? 'Creating snapshot...' : 'Create Release Snapshot'}
+              </Button>
+              <Button appearance="subtle" onClick={loadReleaseSnapshots} isDisabled={loadingSnapshots}>
+                {loadingSnapshots ? 'Refreshing...' : 'Refresh history'}
+              </Button>
+            </Inline>
+            <Text color="color.text.subtle">
+              Snapshots are stored in this Forge environment. The latest 25 are shown here.
+              They are not editable or deletable from the app.
+            </Text>
+            {snapshotError && <SectionMessage appearance="error"><Text>{snapshotError}</Text></SectionMessage>}
+            {loadingSnapshots && <Text>Loading snapshot history...</Text>}
+            {!loadingSnapshots && releaseSnapshots.length === 0 && (
+              <Text>No Release Snapshots have been created yet.</Text>
+            )}
+            {releaseSnapshots.map((snapshot) => (
+              <Box key={snapshot.id} xcss={exceptionItemStyle}>
+                <Inline alignBlock="center" spread="space-between">
+                  <Stack space="space.050">
+                    <Text weight="semibold">{snapshot.releaseName}</Text>
+                    <Text color="color.text.subtle">
+                      {formatDate(snapshot.createdAt)} · {snapshot.testCaseCount} Test Cases ·
+                      {String(snapshot.counts?.passed ?? 0) + ' passed · ' + String(snapshot.counts?.failed ?? 0) + ' failed · ' + String(snapshot.counts?.missing ?? 0) + ' missing'}
+                    </Text>
+                  </Stack>
+                  <Inline alignBlock="center" space="space.100">
+                    <Lozenge appearance={snapshot.readiness === 'READY' ? 'success' : 'removed'}>
+                      {snapshot.readiness}
+                    </Lozenge>
+                    <Button appearance="subtle" onClick={() => openReleaseSnapshot(snapshot.id)}>
+                      View
+                    </Button>
+                  </Inline>
+                </Inline>
+              </Box>
+            ))}
+            {selectedSnapshot && (
+              <Box xcss={statusRowStyle}>
+                <Stack space="space.150">
+                  <Inline alignBlock="center" spread="space-between">
+                    <Heading as="h3">{selectedSnapshot.releaseName}</Heading>
+                    <Button appearance="subtle" onClick={() => setSelectedSnapshot(null)}>Close</Button>
+                  </Inline>
+                  <Inline alignBlock="center" space="space.100">
+                    <Lozenge appearance={selectedSnapshot.readiness === 'READY' ? 'success' : 'removed'}>
+                      {selectedSnapshot.readiness}
+                    </Lozenge>
+                    <Text>Captured {formatDate(selectedSnapshot.createdAt)}</Text>
+                  </Inline>
+                  <Text>Created by: {selectedSnapshot.createdBy || 'Unknown'}</Text>
+                  <Text>Source data generated: {formatDate(selectedSnapshot.sourceGeneratedAt)}</Text>
+                  <Text>Freshness threshold: {selectedSnapshot.freshnessThresholdDays} days</Text>
+                  <Text>
+                    {String(selectedSnapshot.counts?.total ?? 0) + ' evaluated · ' + String(selectedSnapshot.counts?.passed ?? 0) + ' fresh passed · ' +
+                      String(selectedSnapshot.counts?.failed ?? 0) + ' failed · ' + String(selectedSnapshot.counts?.errors ?? 0) + ' errors · ' +
+                      String(selectedSnapshot.counts?.missing ?? 0) + ' missing · ' + String(selectedSnapshot.counts?.stale ?? 0) + ' stale'}
+                  </Text>
+                  {selectedSnapshot.latestWorkflow && (
+                    <Stack space="space.050">
+                      <Text weight="semibold">Latest eligible workflow</Text>
+                      <Text>{selectedSnapshot.latestWorkflow.workflowName || selectedSnapshot.latestWorkflow.workflowType} · {selectedSnapshot.latestWorkflow.workflowStatus}</Text>
+                      <Text>{formatDate(selectedSnapshot.latestWorkflow.startedAt)}</Text>
+                      {selectedSnapshot.latestWorkflow.runUrl && (
+                        <Link href={selectedSnapshot.latestWorkflow.runUrl} openNewTab>Open GitHub Actions run</Link>
+                      )}
+                    </Stack>
+                  )}
+                  <Heading as="h4">Captured Test Case evidence</Heading>
+                  <DynamicTable
+                    head={{ cells: [
+                      { key: 'test', content: 'Test Case' },
+                      { key: 'layer', content: 'Layer' },
+                      { key: 'result', content: 'Result' },
+                      { key: 'executed', content: 'Executed' },
+                      { key: 'scope', content: 'Scope' },
+                    ] }}
+                    rows={[...(selectedSnapshot.rows ?? []).map((row) => ({ ...row, snapshotScope: 'Evaluated' })),
+                      ...(selectedSnapshot.exceptionRows ?? []).map((row) => ({ ...row, snapshotScope: 'Excepted' }))]
+                      .map((row) => ({
+                        key: row.key,
+                        cells: [
+                          { key: 'test', content: <Stack space="space.050"><Text weight="semibold">{row.testId || row.key}</Text><Text>{row.summary}</Text></Stack> },
+                          { key: 'layer', content: <Text>{row.layer}</Text> },
+                          { key: 'result', content: <Lozenge appearance={getStatusAppearance(row.stale && row.status !== 'NOT EXECUTED' ? 'STALE' : row.status)}>{row.stale && row.status !== 'NOT EXECUTED' ? 'STALE · ' + row.status : row.status}</Lozenge> },
+                          { key: 'executed', content: <Text>{formatDate(row.executedAt)}</Text> },
+                          { key: 'scope', content: <Text>{row.snapshotScope}</Text> },
+                        ],
+                      }))}
+                  />
+
+                  {selectedSnapshot.exceptions?.length > 0 && (
+                    <Stack space="space.100">
+                      <Heading as="h4">Captured exceptions</Heading>
+                      {selectedSnapshot.exceptions.map((item) => (
+                        <Box key={item.issueKey} xcss={exceptionItemStyle}>
+                          <Text weight="semibold">{item.issueKey}</Text>
+                          <Text>{item.reason}</Text>
+                          <Text color="color.text.subtle">Added {formatDate(item.createdAt)} · {item.createdBy || 'Unknown user'}</Text>
+                        </Box>
+                      ))}
+                    </Stack>
+                  )}
+                  <Text color="color.text.subtle">Snapshot ID: {selectedSnapshot.id}</Text>
+                </Stack>
+              </Box>
+            )}
           </Stack>
 
           <Stack space="space.050">
