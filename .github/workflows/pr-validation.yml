@@ -1,4 +1,4 @@
-name: PR Validation
+name: 04 · CI — PR Validation
 
 on:
   pull_request:
