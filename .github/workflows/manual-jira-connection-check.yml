@@ -1,4 +1,4 @@
-name: Manual Jira Connection Check
+name: 02 · JIRA — Connection Check
 
 on:
   workflow_dispatch:
