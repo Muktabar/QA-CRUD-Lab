@@ -72,7 +72,7 @@ flowchart TD
     O --> P[Release Snapshots]
     O --> Q[Generated HTML report]
     Q --> R[GitHub Pages archive]
-    P -. planned publisher .-> S[Confluence release summary]
+    P --> S[Confluence release snapshot page]\n    S --> T[Forge visual release dashboard macro]
 \`\`\`
 
 ### System under test
@@ -213,9 +213,19 @@ The current MVP:
 
 A passing result does not erase the historical failure. The current view derives a current state from eligible evidence; the underlying execution history remains intact. Bug links are visible context and are not automatically treated as release blockers by the current MVP. The model is not a full release/version-scoped risk engine.
 
-### Release Snapshots
+### Release Snapshots and Confluence dashboard
 
 Release Snapshots capture a point-in-time readiness assessment. They preserve the assessment and its evidence independently from later Live Readiness changes. A new execution can change the current readiness view, but it must not silently rewrite an existing snapshot.
+
+The snapshot publishing flow is integrated with Confluence:
+- A user manually publishes a selected snapshot from the Forge app.
+- The app creates a child page under the **Release Management** parent page.
+- Republishing the same snapshot updates its existing Confluence page instead of creating a duplicate.
+- The Confluence page hosts the **QA Release Dashboard** Forge macro, which reads the stored snapshot and presents its captured decision, execution metrics, risks, workflow details and QA evidence.
+- Confluence is the stakeholder-facing presentation and page-history layer; Jira/Forge remains the source of truth.
+- The Confluence page can use the editor's wider/max-width setting to give the macro more room.
+
+The dashboard's visual-polish and evidence-interaction improvements have been merged to `main`. The latest merged changes add client-side search, result/layer/bug filters, sorting and pagination to the detailed evidence table. These latest UI changes still require Forge lint, deployment to the development environment and in-page verification before they should be described as validated in the live macro.
 
 ### HTML reports and evidence archive
 
@@ -294,14 +304,23 @@ Never place credentials in source code or commit \`.env\` files.
 
 ## Current status and next milestone
 
-The core portfolio demonstrates the full path from test design to automated execution, Jira/Forge history and release-readiness evidence. The remaining MVP work is focused rather than architectural:
+The core portfolio now demonstrates the path from requirements and test design through Playwright execution, Jira/Forge history, Live Readiness, immutable Release Snapshots and a Confluence-hosted visual release dashboard.
 
-1. Finish the Live Readiness UI polish and correct the tri-state sorting interaction; status filters already work, while sorting is being corrected.
-2. Complete a reliable nightly TEST Smoke scheduled-run verification.
-3. Verify and complete the snapshot-based **Publish to Confluence** integration now implemented on a feature branch; validate Forge scopes, deployment, page permissions and idempotent republishing.
-4. Verify public report sanitization and complete a final recruiter-facing documentation/demo pass.
+Completed and demonstrated:
+- Manual snapshot publication to Confluence, including updating the existing page when the same snapshot is republished.
+- A working **QA Release Dashboard** Forge macro embedded in the existing Confluence Release Snapshot page.
+- A full-width Confluence page layout for the dashboard.
+- Merged dashboard improvements for the release decision hierarchy, KPI presentation, risk summary, workflow metadata and evidence ordering.
+- Merged client-side evidence search, filters, sorting and pagination. The latest macro changes still need to be deployed and verified in Confluence.
 
-See [PROJECT_PLAN_AND_ROADMAP.md](PROJECT_PLAN_AND_ROADMAP.md) for the detailed status and decisions.
+Remaining focus:
+1. Deploy and verify the latest merged Forge macro changes (PRs #60 and #61), then test search, result/layer/bug filters, sorting and pagination against the existing immutable snapshot.
+2. Finish any remaining Live Readiness UI interaction polish, keeping it distinct from the new Confluence macro controls.
+3. Verify an actual nightly TEST Smoke scheduled event.
+4. Complete the final public-data/security review and recruiter-facing walkthrough.
+5. Record the Vercel skip-build behavior observed on workflow-only changes as a non-blocking improvement for later investigation.
+
+See [PROJECT_PLAN_AND_ROADMAP.md](PROJECT_PLAN_AND_ROADMAP.md) for detailed status, decisions and acceptance criteria.
 
 ---
 
