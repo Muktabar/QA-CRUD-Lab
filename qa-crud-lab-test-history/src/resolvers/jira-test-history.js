@@ -626,6 +626,61 @@ resolver.define('publishReleaseSnapshotToConfluence', async (req) => {
   return { publication, action };
 });
 
+
+resolver.define('getConfluenceReleaseDashboard', async (req) => {
+  const pageId = String(req.context?.extension?.content?.id ?? '');
+  const spaceId = String(req.context?.extension?.space?.id ?? '');
+
+  if (!pageId || spaceId !== CONFLUENCE_SPACE_ID) {
+    throw new Error('The Release Dashboard is only available in the QA-CRUD-Lab Confluence space.');
+  }
+
+  // Verify access and page placement as the current viewer before reading app storage.
+  const page = await confluenceRequest(route`/wiki/api/v2/pages/${pageId}`, 'GET');
+  if (String(page.spaceId) !== CONFLUENCE_SPACE_ID ||
+      String(page.parentId) !== CONFLUENCE_PARENT_PAGE_ID ||
+      page.status !== 'current') {
+    throw new Error('This page is not an authorized Release Snapshot page.');
+  }
+
+  const publications = await kvs.query()
+    .where('key', WhereConditions.beginsWith(PUBLICATION_PREFIX))
+    .limit(100)
+    .getMany();
+  const publication = publications.results
+    .map((item) => item.value)
+    .find((item) => String(item.pageId) === pageId);
+
+  if (!publication?.snapshotId) {
+    throw new Error('No Release Snapshot is linked to this Confluence page yet.');
+  }
+
+  const snapshot = await kvs.get(publication.snapshotId);
+  if (!snapshot || snapshot.projectKey !== 'QACR') {
+    throw new Error('The linked Release Snapshot could not be found.');
+  }
+
+  return {
+    snapshot: {
+      id: snapshot.id,
+      releaseName: snapshot.releaseName,
+      readiness: snapshot.readiness,
+      createdAt: snapshot.createdAt,
+      sourceGeneratedAt: snapshot.sourceGeneratedAt,
+      freshnessThresholdDays: snapshot.freshnessThresholdDays,
+      counts: snapshot.counts,
+      rows: snapshot.rows,
+      exceptionRows: snapshot.exceptionRows,
+      exceptions: snapshot.exceptions,
+      originalInScopeCount: snapshot.originalInScopeCount,
+      excludedCount: snapshot.excludedCount,
+      supersededCount: snapshot.supersededCount,
+      latestWorkflow: snapshot.latestWorkflow,
+    },
+    publication,
+  };
+});
+
 const READINESS_REPORT_REPOSITORY = 'Muktabar/QA-CRUD-Lab';
 const READINESS_REPORT_BRANCH = 'playwright-report-archive';
 const READINESS_REPORT_PATH = 'readiness/live-readiness.html';
