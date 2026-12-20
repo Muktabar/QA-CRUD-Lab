@@ -1,4 +1,13 @@
 modules:
+  macro:
+    - key: confluence-release-dashboard
+      resource: release-dashboard-resource
+      resolver:
+        function: resolver
+      render: native
+      title: QA Release Dashboard
+      description: Displays the immutable QA-CRUD-Lab Release Snapshot for this page.
+      category: data-and-charts
   jira:issueActivity:
     - key: jira-test-history
       resource: test-history-resource/entry
@@ -52,6 +61,8 @@ modules:
       handler: jira-test-history.ingest
 
 resources:
+  - key: release-dashboard-resource
+    path: src/frontend/confluence-release-dashboard/index.jsx
   - key: test-history-resource
     path: src/frontend/test-history-resource
     entry:
