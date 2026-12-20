@@ -411,6 +411,11 @@ function snapshotRow(row) {
     key: boundedString(row.key, 40),
     testId: boundedString(row.testId, 100),
     summary: boundedString(row.summary, 500),
+    stories: (Array.isArray(row.stories) ? row.stories : []).slice(0, 20).map((story) => ({
+      key: boundedString(story.key, 40),
+      summary: boundedString(story.summary, 500),
+      url: boundedString(story.url, 500),
+    })),
     layer: boundedString(row.layer, 80) || 'Unknown',
     status: ['PASSED', 'FAILED', 'ERROR', 'NOT EXECUTED'].includes(row.status) ? row.status : 'NOT EXECUTED',
     stale: Boolean(row.stale),
