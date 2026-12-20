@@ -1,4 +1,5 @@
 import Resolver from '@forge/resolver';
+import api from '@forge/api';
 import { randomUUID } from 'node:crypto';
 import { kvs, WhereConditions } from '@forge/kvs';
 
@@ -172,6 +173,124 @@ const MAX_SNAPSHOT_BYTES = 220 * 1024;
 const MAX_SNAPSHOT_ROWS = 2000;
 const SNAPSHOT_MAX_TIMESTAMP = 9999999999999;
 
+const CONFLUENCE_SPACE_ID = '327694';
+const CONFLUENCE_PARENT_PAGE_ID = '327876';
+const CONFLUENCE_BASE_URL = 'https://muktabar79.atlassian.net/wiki';
+const PUBLICATION_PREFIX = 'release-snapshot-publication#QACR#';
+
+function escapeHtml(value) {
+  return String(value ?? '').replace(/[&<>"']/g, (character) => ({
+    '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
+  })[character]);
+}
+
+function safeHttpsUrl(value) {
+  try {
+    const url = new URL(String(value ?? ''));
+    return url.protocol === 'https:' ? url.href : '';
+  } catch {
+    return '';
+  }
+}
+
+function snapshotPublicationKey(snapshotId) {
+  const match = String(snapshotId).match(/^release-snapshot#QACR#\\d{13}#([0-9a-f-]{36})$/i);
+  if (!match) throw new Error('Invalid Release Snapshot identifier.');
+  return PUBLICATION_PREFIX + match[1].toLowerCase();
+}
+
+function buildReleaseSnapshotPage(snapshot) {
+  const rows = [...(snapshot.rows ?? []).map((row) => ({ ...row, scope: 'Evaluated' })),
+    ...(snapshot.exceptionRows ?? []).map((row) => ({ ...row, scope: 'Excepted' }))];
+  const testRows = rows.map((row) => {
+    const issueUrl = 'https://muktabar79.atlassian.net/browse/' + encodeURIComponent(row.key || '');
+    const issueLink = row.key ? '<a href="' + issueUrl + '">' + escapeHtml(row.key) + '</a>' : '';
+    const result = row.stale && row.status !== 'NOT EXECUTED' ? 'STALE · ' + row.status : row.status;
+    const bugs = (row.bugs ?? []).map((bug) => {
+      const bugUrl = 'https://muktabar79.atlassian.net/browse/' + encodeURIComponent(bug.key || '');
+      return bug.key ? '<a href="' + bugUrl + '">' + escapeHtml(bug.key) + '</a> — ' + escapeHtml(bug.summary) + ' (' + escapeHtml(bug.status) + ')' : escapeHtml(bug.summary);
+    }).join('<br/>');
+    const reportUrl = safeHttpsUrl(row.reportUrl);
+    const runUrl = safeHttpsUrl(row.runUrl);
+    const evidenceLinks = [
+      runUrl ? '<a href="' + escapeHtml(runUrl) + '">Workflow run</a>' : '',
+      reportUrl ? '<a href="' + escapeHtml(reportUrl) + '">Playwright report</a>' : '',
+    ].filter(Boolean).join(' · ');
+    return '<tr><td>' + issueLink + '<br/>' + escapeHtml(row.testId) + '</td><td>' +
+      escapeHtml(row.summary) + '</td><td>' + escapeHtml(row.layer) + '</td><td>' +
+      escapeHtml(result) + '</td><td>' + escapeHtml(row.executedAt || '—') + '</td><td>' +
+      escapeHtml(row.scope) + '</td><td>' + bugs + '</td><td>' + evidenceLinks + '</td></tr>';
+  }).join('');
+
+  const exceptions = (snapshot.exceptions ?? []).map((item) =>
+    '<tr><td><a href="https://muktabar79.atlassian.net/browse/' +
+    encodeURIComponent(item.issueKey || '') + '">' + escapeHtml(item.issueKey) +
+    '</a></td><td>' + escapeHtml(item.reason) + '</td><td>' +
+    escapeHtml(item.createdAt) + '</td><td>' + escapeHtml(item.createdBy) + '</td></tr>'
+  ).join('');
+
+  const workflow = snapshot.latestWorkflow;
+  const workflowRun = safeHttpsUrl(workflow?.runUrl);
+  const workflowReport = safeHttpsUrl(workflow?.reportUrl);
+  const workflowLinks = [
+    workflowRun ? '<a href="' + escapeHtml(workflowRun) + '">GitHub Actions run</a>' : '',
+    workflowReport ? '<a href="' + escapeHtml(workflowReport) + '">Playwright HTML report</a>' : '',
+  ].filter(Boolean).join(' · ') || 'No workflow link captured';
+
+  return [
+    '<h1>Release overview</h1>',
+    '<p><strong>Release:</strong> ' + escapeHtml(snapshot.releaseName) + '</p>',
+    '<p><strong>QA readiness:</strong> ' + escapeHtml(snapshot.readiness) + '</p>',
+    '<p><strong>Snapshot captured:</strong> ' + escapeHtml(snapshot.createdAt) + '</p>',
+    '<p><strong>Snapshot ID:</strong> ' + escapeHtml(snapshot.id) + '</p>',
+    '<p><strong>Created by:</strong> ' + escapeHtml(snapshot.createdBy) + '</p>',
+    '<h2>Quality summary</h2>',
+    '<table><tbody><tr><th>Evaluated</th><th>Passed</th><th>Failed</th><th>Errors</th><th>Missing</th><th>Stale</th><th>Open Bugs</th></tr><tr>' +
+      ['total','passed','failed','errors','missing','stale','openBugLinks'].map((key) => '<td>' + escapeHtml(snapshot.counts?.[key] ?? 0) + '</td>').join('') +
+      '</tr></tbody></table>',
+    '<p><strong>Freshness threshold:</strong> ' + escapeHtml(snapshot.freshnessThresholdDays) + ' days</p>',
+    '<p><strong>Source evidence generated:</strong> ' + escapeHtml(snapshot.sourceGeneratedAt) + '</p>',
+    '<h2>Latest eligible workflow</h2>',
+    '<p>' + escapeHtml(workflow?.workflowName || workflow?.workflowType || 'Not available') + ' — ' +
+      escapeHtml(workflow?.workflowStatus || 'Unknown') + '</p>',
+    '<p><strong>Started:</strong> ' + escapeHtml(workflow?.startedAt || '—') + '</p>',
+    '<p><strong>Branch:</strong> ' + escapeHtml(workflow?.branch || '—') + '</p>',
+    '<p><strong>Commit:</strong> ' + escapeHtml(workflow?.commitSha || '—') + '</p>',
+    '<p>' + workflowLinks + '</p>',
+    '<h2>Test Case evidence</h2>',
+    '<table><tbody><tr><th>Test Case</th><th>Scenario</th><th>Layer</th><th>Latest result</th><th>Executed</th><th>Scope</th><th>Linked Bugs</th><th>Evidence</th></tr>' +
+      (testRows || '<tr><td colspan="8">No Test Case evidence was captured.</td></tr>') + '</tbody></table>',
+    '<h2>Approved exceptions</h2>',
+    '<p>' + escapeHtml(snapshot.exceptions?.length ?? 0) + ' exception records were captured with this snapshot.</p>',
+    '<table><tbody><tr><th>Test Case</th><th>Reason</th><th>Added</th><th>Added by</th></tr>' +
+      (exceptions || '<tr><td colspan="4">No exceptions were captured.</td></tr>') + '</tbody></table>',
+    '<h2>Assessment notes</h2>',
+    '<p>This page documents a point-in-time Release Snapshot. It does not recalculate Live Readiness. Later Jira changes or test executions do not alter this captured assessment.</p>',
+  ].join('');
+}
+
+async function confluenceRequest(path, method, body) {
+  const response = await api.asUser().requestConfluence(path, {
+    method,
+    headers: { Accept: 'application/json', 'Content-Type': 'application/json' },
+    ...(body ? { body: JSON.stringify(body) } : {}),
+  });
+  const raw = await response.text();
+  let data = {};
+  try { data = raw ? JSON.parse(raw) : {}; } catch { /* retain status-only error */ }
+  if (!response.ok) {
+    console.error('Confluence API request failed:', method, path, response.status);
+    throw new Error('Confluence publishing failed (HTTP ' + response.status + '). Check your Confluence access and the Forge app permissions.');
+  }
+  return data;
+}
+
+function confluencePageUrl(page) {
+  const webui = page?._links?.webui;
+  if (typeof webui === 'string' && webui.startsWith('/')) return CONFLUENCE_BASE_URL + webui;
+  return CONFLUENCE_BASE_URL + '/pages/' + encodeURIComponent(page.id);
+}
+
 function boundedString(value, maxLength = 500) {
   return typeof value === 'string' ? value.slice(0, maxLength) : '';
 }
@@ -275,7 +394,8 @@ resolver.define('createReleaseSnapshot', async (req) => {
   }
 
   await kvs.set(id, snapshot, { keyPolicy: 'FAIL_IF_EXISTS' });
-  return { snapshot };
+  const publication = await kvs.get(snapshotPublicationKey(id));
+  return { snapshot, publication: publication ?? null };
 });
 
 resolver.define('getReleaseSnapshots', async (req) => {
@@ -335,6 +455,63 @@ resolver.define('getReleaseSnapshot', async (req) => {
   const snapshot = await kvs.get(id);
   if (!snapshot) throw new Error('Release Snapshot not found.');
   return { snapshot };
+});
+
+
+resolver.define('publishReleaseSnapshotToConfluence', async (req) => {
+  if (req.context?.extension?.project?.key !== 'QACR') {
+    throw new Error('Release Snapshots can only be published from the QACR project.');
+  }
+
+  const id = String(req.payload?.id ?? '');
+  const publicationKey = snapshotPublicationKey(id);
+  const snapshot = await kvs.get(id);
+  if (!snapshot) throw new Error('Release Snapshot not found.');
+
+  const existing = await kvs.get(publicationKey);
+  const title = existing?.title ||
+    (snapshot.releaseName + ' — Release Snapshot — ' + id.slice(-8).toUpperCase()).slice(0, 255);
+  const body = {
+    representation: 'storage',
+    value: buildReleaseSnapshotPage(snapshot),
+  };
+
+  let page;
+  let action;
+  if (existing?.pageId) {
+    const current = await confluenceRequest('/wiki/api/v2/pages/' + encodeURIComponent(existing.pageId), 'GET');
+    page = await confluenceRequest('/wiki/api/v2/pages/' + encodeURIComponent(existing.pageId), 'PUT', {
+      id: String(existing.pageId),
+      status: 'current',
+      title,
+      spaceId: CONFLUENCE_SPACE_ID,
+      parentId: CONFLUENCE_PARENT_PAGE_ID,
+      body,
+      version: { number: Number(current.version?.number ?? 1) + 1, message: 'Refresh from Release Snapshot ' + id.slice(-8) },
+    });
+    action = 'updated';
+  } else {
+    page = await confluenceRequest('/wiki/api/v2/pages', 'POST', {
+      spaceId: CONFLUENCE_SPACE_ID,
+      parentId: CONFLUENCE_PARENT_PAGE_ID,
+      status: 'current',
+      title,
+      body,
+    });
+    action = 'created';
+  }
+
+  const publication = {
+    snapshotId: id,
+    pageId: String(page.id),
+    title,
+    url: confluencePageUrl(page),
+    publishedAt: new Date().toISOString(),
+    publishedBy: req.context?.accountId ?? 'Unknown Jira user',
+    pageVersion: Number(page.version?.number ?? 1),
+  };
+  await kvs.set(publicationKey, publication);
+  return { publication, action };
 });
 
 const READINESS_REPORT_REPOSITORY = 'Muktabar/QA-CRUD-Lab';
