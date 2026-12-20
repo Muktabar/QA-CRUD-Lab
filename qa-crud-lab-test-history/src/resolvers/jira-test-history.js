@@ -227,7 +227,7 @@ function buildReleaseSnapshotPage(snapshot) {
     '<tr><td><a href="https://muktabar79.atlassian.net/browse/' +
     encodeURIComponent(item.issueKey || '') + '">' + escapeHtml(item.issueKey) +
     '</a></td><td>' + escapeHtml(item.reason) + '</td><td>' +
-    escapeHtml(item.createdAt) + '</td><td>' + escapeHtml(item.createdBy) + '</td></tr>'
+    escapeHtml(item.createdAt) + '</td></tr>'
   ).join('');
 
   const workflow = snapshot.latestWorkflow;
@@ -244,7 +244,7 @@ function buildReleaseSnapshotPage(snapshot) {
     '<p><strong>QA readiness:</strong> ' + escapeHtml(snapshot.readiness) + '</p>',
     '<p><strong>Snapshot captured:</strong> ' + escapeHtml(snapshot.createdAt) + '</p>',
     '<p><strong>Snapshot ID:</strong> ' + escapeHtml(snapshot.id) + '</p>',
-    '<p><strong>Created by:</strong> ' + escapeHtml(snapshot.createdBy) + '</p>',
+    '<p><a href="https://muktabar79.atlassian.net/jira/software/projects/QACR/summary">Open Jira project and Live Readiness</a></p>',
     '<h2>Quality summary</h2>',
     '<table><tbody><tr><th>Evaluated</th><th>Passed</th><th>Failed</th><th>Errors</th><th>Missing</th><th>Stale</th><th>Open Bugs</th></tr><tr>' +
       ['total','passed','failed','errors','missing','stale','openBugLinks'].map((key) => '<td>' + escapeHtml(snapshot.counts?.[key] ?? 0) + '</td>').join('') +
@@ -263,8 +263,8 @@ function buildReleaseSnapshotPage(snapshot) {
       (testRows || '<tr><td colspan="8">No Test Case evidence was captured.</td></tr>') + '</tbody></table>',
     '<h2>Approved exceptions</h2>',
     '<p>' + escapeHtml(snapshot.exceptions?.length ?? 0) + ' exception records were captured with this snapshot.</p>',
-    '<table><tbody><tr><th>Test Case</th><th>Reason</th><th>Added</th><th>Added by</th></tr>' +
-      (exceptions || '<tr><td colspan="4">No exceptions were captured.</td></tr>') + '</tbody></table>',
+    '<table><tbody><tr><th>Test Case</th><th>Reason</th><th>Added</th></tr>' +
+      (exceptions || '<tr><td colspan="3">No exceptions were captured.</td></tr>') + '</tbody></table>',
     '<h2>Assessment notes</h2>',
     '<p>This page documents a point-in-time Release Snapshot. It does not recalculate Live Readiness. Later Jira changes or test executions do not alter this captured assessment.</p>',
   ].join('');
