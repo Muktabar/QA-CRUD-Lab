@@ -57,7 +57,7 @@ The project separates application runtime, test execution and QA reporting so th
 
 The diagram shows both the application being tested and the QA evidence flow from requirements through execution to release reporting.
 
-\`\`\`mermaid
+```mermaid
 flowchart LR
     subgraph APP["Application under test"]
         USER["User / Browser"]
@@ -106,7 +106,7 @@ flowchart LR
     PW -->|Browser tests| FE
     PW -->|API tests| API
     PW -->|DB assertions| DB
-\`\`\`
+```
 
 **Storage boundary:** PostgreSQL stores employee application data. Forge KVS stores QA execution history. They serve different purposes and are not interchangeable.
 
@@ -114,7 +114,7 @@ flowchart LR
 
 The deployed application follows this runtime path:
 
-\`\`\`text
+```text
 Browser
   |
   v
@@ -126,7 +126,7 @@ Render REST API (Node.js + Express)
   |
   v
 PostgreSQL database
-\`\`\`
+```
 
 Playwright validates browser behavior, API contracts and persisted database state. Local development can use PostgreSQL in Docker Compose.
 
