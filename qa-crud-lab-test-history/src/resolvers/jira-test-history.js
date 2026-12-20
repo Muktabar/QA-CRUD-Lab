@@ -187,7 +187,8 @@ function escapeHtml(value) {
 function safeHttpsUrl(value) {
   try {
     const url = new URL(String(value ?? ''));
-    return url.protocol === 'https:' ? url.href : '';
+    const allowedHosts = new Set(['github.com', 'muktab.github.io']);
+    return url.protocol === 'https:' && allowedHosts.has(url.hostname.toLowerCase()) ? url.href : '';
   } catch {
     return '';
   }
