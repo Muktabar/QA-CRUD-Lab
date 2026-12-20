@@ -54,7 +54,7 @@ This is a portfolio-grade working reference implementation, not a claim of a ful
 | JUnit reporter | Maps test results to Jira and sends execution history to Forge |
 | Atlassian Forge | Authenticated ingestion, KVS history and Jira project/issue UI |
 | GitHub Pages | Published HTML reports and report archive |
-| Confluence | Planned stakeholder-facing release summary destination |
+| Confluence | Stakeholder-facing Release Snapshot pages hosting the Forge QA Release Dashboard macro |
 
 ### Execution and reporting flow
 
@@ -293,52 +293,38 @@ The project should now converge on a finished, understandable portfolio rather t
 
 **Acceptance:** at least one successful scheduled event is visible, with the expected TEST Smoke reporting evidence.
 
-### Priority 3 — Finish Confluence release-summary publishing
+### Priority 3 — Confluence Release Snapshot dashboard: implemented; polish verification in progress
 
-Confluence is the final planned MVP integration. The setup work already completed:
-- Created the Confluence space **QA-CRUD-Lab** (actual space key: \`QACRUDLab\`).
-- Created and published the parent page **Release Management**.
+The Confluence integration is implemented and has been exercised on the development Forge installation connected to the user's Atlassian site.
 
-The **Release Management** parent page is confirmed as \`VIEW_RESTRICTED\`; the creator has an explicit edit grant. Space-level permissions still need separate confirmation. Keep release pages restricted to intended users.
+#### Completed setup and publishing flow
 
-#### Agreed architecture
+- Created the Confluence space **QA-CRUD-Lab** (space key: `QACRUDLab`).
+- Created the **Release Management** parent page (page ID `327876`) and a Release Snapshot child page (page ID `688150`).
+- Added Forge Confluence product compatibility and installed the development app on the Confluence site.
+- Added the manual snapshot publishing resolver and **Publish / Update** and **Open Confluence release page** actions.
+- Confirmed that the initial snapshot page was created and that republishing the same snapshot updated that page to a new Confluence page version rather than creating a duplicate.
+- Added the `QA Release Dashboard` Forge macro to the existing Release Snapshot page.
+- Confirmed the macro loads the stored snapshot and renders in Confluence.
+- Changed the Confluence page layout to a wider/max-width presentation so the dashboard can use more horizontal space.
+- Kept the readiness verdict and evidence immutable; the macro does not independently recalculate readiness.
+
+#### Agreed architecture and boundaries
 
 - Jira/Forge remains the source of truth for readiness, execution history, defects, exceptions and snapshots.
-- Confluence consumes an immutable Release Snapshot; it must not calculate readiness independently.
-- Publishing starts manually from a snapshot using a **Publish to Confluence** action.
-- Publishing the same snapshot again updates the existing Confluence page instead of creating duplicates.
-- Store the resulting Confluence page URL and publishing metadata on the snapshot where feasible.
+- Confluence is the stakeholder-facing presentation, access-control and page-history layer.
+- Publishing is manual and snapshot-based.
+- Republishing the same snapshot updates its existing page.
+- Do not add bidirectional sync, automatic publishing after every test run, independent Confluence readiness calculations or a second reporting model.
+- Public GitHub Pages must not become a destination for private Jira/Confluence snapshot data.
 
-#### Initial page content
+#### Dashboard improvements merged to main
 
-- Release/snapshot name and timestamp.
-- Readiness verdict and test counts.
-- Failed, stale, missing and not-executed evidence where relevant.
-- Linked Bugs and approved exceptions.
-- Snapshot reference.
-- Links to Jira Live Readiness, readiness HTML report, Playwright report and GitHub Actions run evidence.
+- **PR #60:** stronger release decision and execution quality panels, clearer KPI descriptions, risks/attention hierarchy, evidence ordering, clickable Jira bug links, and improved workflow/scope/snapshot metadata.
+- **PR #61:** client-side search across Test ID/Jira key/summary/bug key; result, FE/BE/DB layer and linked-bug filters; selectable sorting and direction; 10/25/50 rows-per-page pagination; clear-filters action.
+- These PRs are merged, but their new UI code still requires Forge lint, deployment to the development environment and functional verification in the existing Confluence macro. Do not mark the latest controls as runtime-verified until that test is completed.
 
-#### Current implementation status
-
-- Added the Forge Confluence API dependency and page-specific read/write scopes on branch \`feature/confluence-release-snapshot-publishing\`.
-- Added a manual snapshot publishing resolver using the current Jira user's Confluence identity.
-- Added child-page generation under Release Management, separate publication metadata in Forge KVS, and same-page version updates on republish.
-- Added Publish / Update and Open Confluence release page actions to snapshot details.
-- Added \`docs/architecture/Confluence_Release_Snapshot_Publishing.md\`.
-- **Not yet deployed or verified in the development Forge installation.** The app must be deployed and its installation upgraded to grant the new scopes before end-to-end testing.
-
-#### MVP implementation boundaries
-
-- Configure the destination Confluence space and parent page.
-- Add the manual publish action to snapshot details.
-- Generate the page from snapshot data.
-- Update the existing page on republish.
-- Persist and display the resulting page URL.
-- Use least-privilege Forge scopes and respect Confluence page restrictions.
-
-Do not add bidirectional sync, automatic publishing after every test run, independent Confluence readiness calculations or a second reporting model.
-
-**Acceptance:** a user can publish a selected snapshot, open the resulting Confluence page, and republish the same snapshot without creating a duplicate page.
+**Acceptance:** the existing Confluence page displays the selected immutable snapshot, supports investigation through working search/filter/sort/pagination controls, and republishing the same snapshot updates rather than duplicates the page.
 
 ### Priority 4 — Final public portfolio review and freeze
 
@@ -350,6 +336,15 @@ Do not add bidirectional sync, automatic publishing after every test run, indepe
 - Freeze the MVP after the Confluence publishing flow is verified.
 
 **Acceptance:** a recruiter can understand the architecture and follow the public evidence without needing access to private systems.
+
+### Priority 5 — Nightly verification, Live Readiness polish and portfolio close-out
+
+- Confirm at least one successful scheduled TEST Smoke run with event type `schedule`; manual dispatch is not scheduler verification.
+- Keep any remaining Live Readiness table interaction issues separate from the Confluence macro's new evidence controls.
+- Complete final public GitHub Pages sanitization, documentation accuracy and recruiter walkthrough.
+- Track the Vercel behavior where workflow-only changes unexpectedly triggered a frontend build despite the project's skip-build configuration as a non-blocking improvement; investigate separately without expanding the current release-dashboard scope.
+
+**Acceptance:** scheduled execution is proven, the public portfolio is safe and understandable, and the remaining limitations are accurately documented.
 
 ## 6. Explicitly deferred work
 
@@ -421,7 +416,7 @@ The next person continuing this project should:
 2. Inspect the current code and workflow files on \`main\`; documentation is a guide, not a substitute for checking implementation.
 3. Finish the Live Readiness tri-state sorting and layout polish.
 4. Verify an actual scheduled TEST Smoke event.
-5. Complete and verify manual, snapshot-based Confluence publishing with safe permissions and idempotent updates.
+5. Deploy and verify the merged Confluence dashboard polish and evidence controls (PRs #60 and #61) in the existing page.
 6. Perform the final public-data/security review and freeze the MVP.
 
 **Definition of done:** the project tells one coherent story from requirements and test design through execution, traceable results, readiness assessment, immutable release evidence and stakeholder communication.
