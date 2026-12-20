@@ -60,6 +60,11 @@ resources:
     path: src/frontend/workflow-report-resource/index.jsx
 
 app:
+  compatibility:
+    jira:
+      required: true
+    confluence:
+      required: false
   runtime:
     name: nodejs26.x
     memoryMB: 256
