@@ -296,10 +296,10 @@ The project should now converge on a finished, understandable portfolio rather t
 ### Priority 3 — Finish Confluence release-summary publishing
 
 Confluence is the final planned MVP integration. The setup work already completed:
-- Created the Confluence space **QA-CRUD-Lab** (intended key: \`QACR\`).
+- Created the Confluence space **QA-CRUD-Lab** (actual space key: \`QACRUDLab\`).
 - Created and published the parent page **Release Management**.
 
-The page's general-access setting still needs explicit confirmation before publishing real project data. Keep the space/page restricted to intended users unless public access is deliberately approved.
+The **Release Management** parent page is confirmed as \`VIEW_RESTRICTED\`; the creator has an explicit edit grant. Space-level permissions still need separate confirmation. Keep release pages restricted to intended users.
 
 #### Agreed architecture
 
@@ -317,6 +317,15 @@ The page's general-access setting still needs explicit confirmation before publi
 - Linked Bugs and approved exceptions.
 - Snapshot reference.
 - Links to Jira Live Readiness, readiness HTML report, Playwright report and GitHub Actions run evidence.
+
+#### Current implementation status
+
+- Added the Forge Confluence API dependency and page-specific read/write scopes on branch \`feature/confluence-release-snapshot-publishing\`.
+- Added a manual snapshot publishing resolver using the current Jira user's Confluence identity.
+- Added child-page generation under Release Management, separate publication metadata in Forge KVS, and same-page version updates on republish.
+- Added Publish / Update and Open Confluence release page actions to snapshot details.
+- Added \`docs/architecture/Confluence_Release_Snapshot_Publishing.md\`.
+- **Not yet deployed or verified in the development Forge installation.** The app must be deployed and its installation upgraded to grant the new scopes before end-to-end testing.
 
 #### MVP implementation boundaries
 
@@ -412,7 +421,7 @@ The next person continuing this project should:
 2. Inspect the current code and workflow files on \`main\`; documentation is a guide, not a substitute for checking implementation.
 3. Finish the Live Readiness tri-state sorting and layout polish.
 4. Verify an actual scheduled TEST Smoke event.
-5. Complete manual, snapshot-based Confluence publishing with safe permissions and idempotent updates.
+5. Complete and verify manual, snapshot-based Confluence publishing with safe permissions and idempotent updates.
 6. Perform the final public-data/security review and freeze the MVP.
 
 **Definition of done:** the project tells one coherent story from requirements and test design through execution, traceable results, readiness assessment, immutable release evidence and stakeholder communication.

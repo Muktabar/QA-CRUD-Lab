@@ -162,6 +162,7 @@ function App() {
   const [snapshotError, setSnapshotError] = useState('');
   const [confirmDeleteSnapshotId, setConfirmDeleteSnapshotId] = useState('');
   const [deletingSnapshotId, setDeletingSnapshotId] = useState('');
+  const [publishingSnapshotId, setPublishingSnapshotId] = useState('');
 
 
   const loadData = useCallback(async () => {
@@ -327,11 +328,30 @@ function App() {
     }
   }, [selectedSnapshot]);
 
+
+  const publishSnapshotToConfluence = useCallback(async (id) => {
+    setSnapshotError('');
+    setPublishingSnapshotId(id);
+    try {
+      const response = await invoke('publishReleaseSnapshotToConfluence', { id });
+      setSelectedSnapshot((current) => current?.id === id
+        ? { ...current, publication: response.publication }
+        : current);
+      setReleaseSnapshots((current) => current.map((item) => item.id === id
+        ? { ...item, publication: response.publication }
+        : item));
+    } catch (err) {
+      setSnapshotError(err?.message || 'Unable to publish the Release Snapshot to Confluence.');
+    } finally {
+      setPublishingSnapshotId('');
+    }
+  }, []);
+
   const openReleaseSnapshot = useCallback(async (id) => {
     setSnapshotError('');
     try {
       const response = await invoke('getReleaseSnapshot', { id });
-      setSelectedSnapshot(response.snapshot);
+      setSelectedSnapshot({ ...response.snapshot, publication: response.publication ?? null });
     } catch (err) {
       setSnapshotError(err?.message || 'Unable to open the Release Snapshot.');
     }
@@ -876,6 +896,26 @@ function App() {
                       ))}
                     </Stack>
                   )}
+
+                  <Stack space="space.100">
+                    <Heading as="h4">Confluence publication</Heading>
+                    {selectedSnapshot.publication?.url ? (
+                      <Stack space="space.050">
+                        <Text color="color.text.subtle">Published {formatDate(selectedSnapshot.publication.publishedAt)} · page version {selectedSnapshot.publication.pageVersion}</Text>
+                        <Link href={selectedSnapshot.publication.url} openNewTab>Open Confluence release page</Link>
+                        <Button appearance="primary" onClick={() => publishSnapshotToConfluence(selectedSnapshot.id)}
+                          isDisabled={publishingSnapshotId === selectedSnapshot.id || refreshing}>
+                          {publishingSnapshotId === selectedSnapshot.id ? 'Updating Confluence...' : 'Update Confluence page'}
+                        </Button>
+                      </Stack>
+                    ) : (
+                      <Button appearance="primary" onClick={() => publishSnapshotToConfluence(selectedSnapshot.id)}
+                        isDisabled={publishingSnapshotId === selectedSnapshot.id || refreshing}>
+                        {publishingSnapshotId === selectedSnapshot.id ? 'Publishing to Confluence...' : 'Publish to Confluence'}
+                      </Button>
+                    )}
+                  </Stack>
+
                   <Text color="color.text.subtle">Snapshot ID: {selectedSnapshot.id}</Text>
                 </Stack>
               </Box>

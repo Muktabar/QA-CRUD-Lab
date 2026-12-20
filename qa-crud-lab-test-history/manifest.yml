@@ -70,6 +70,8 @@ permissions:
   scopes:
     - storage:app
     - read:jira-work
+    - read:page:confluence
+    - write:page:confluence
   external:
     fetch:
       backend:
