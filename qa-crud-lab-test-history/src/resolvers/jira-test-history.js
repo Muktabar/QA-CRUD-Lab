@@ -201,35 +201,7 @@ function snapshotPublicationKey(snapshotId) {
 }
 
 function buildReleaseSnapshotPage(snapshot) {
-  const rows = [...(snapshot.rows ?? []).map((row) => ({ ...row, scope: 'Evaluated' })),
-    ...(snapshot.exceptionRows ?? []).map((row) => ({ ...row, scope: 'Excepted' }))];
-  const testRows = rows.map((row) => {
-    const issueUrl = 'https://muktabar79.atlassian.net/browse/' + encodeURIComponent(row.key || '');
-    const issueLink = row.key ? '<a href="' + issueUrl + '">' + escapeHtml(row.key) + '</a>' : '';
-    const result = row.stale && row.status !== 'NOT EXECUTED' ? 'STALE · ' + row.status : row.status;
-    const bugs = (row.bugs ?? []).map((bug) => {
-      const bugUrl = 'https://muktabar79.atlassian.net/browse/' + encodeURIComponent(bug.key || '');
-      return bug.key ? '<a href="' + bugUrl + '">' + escapeHtml(bug.key) + '</a> — ' + escapeHtml(bug.summary) + ' (' + escapeHtml(bug.status) + ')' : escapeHtml(bug.summary);
-    }).join('<br/>');
-    const reportUrl = safeHttpsUrl(row.reportUrl);
-    const runUrl = safeHttpsUrl(row.runUrl);
-    const evidenceLinks = [
-      runUrl ? '<a href="' + escapeHtml(runUrl) + '">Workflow run</a>' : '',
-      reportUrl ? '<a href="' + escapeHtml(reportUrl) + '">Playwright report</a>' : '',
-    ].filter(Boolean).join(' · ');
-    return '<tr><td>' + issueLink + '<br/>' + escapeHtml(row.testId) + '</td><td>' +
-      escapeHtml(row.summary) + '</td><td>' + escapeHtml(row.layer) + '</td><td>' +
-      escapeHtml(result) + '</td><td>' + escapeHtml(row.executedAt || '—') + '</td><td>' +
-      escapeHtml(row.scope) + '</td><td>' + bugs + '</td><td>' + evidenceLinks + '</td></tr>';
-  }).join('');
-
-  const exceptions = (snapshot.exceptions ?? []).map((item) =>
-    '<tr><td><a href="https://muktabar79.atlassian.net/browse/' +
-    encodeURIComponent(item.issueKey || '') + '">' + escapeHtml(item.issueKey) +
-    '</a></td><td>' + escapeHtml(item.reason) + '</td><td>' +
-    escapeHtml(item.createdAt) + '</td></tr>'
-  ).join('');
-
+  const counts = snapshot.counts ?? {};
   const workflow = snapshot.latestWorkflow;
   const workflowRun = safeHttpsUrl(workflow?.runUrl);
   const workflowReport = safeHttpsUrl(workflow?.reportUrl);
@@ -238,38 +210,131 @@ function buildReleaseSnapshotPage(snapshot) {
     workflowReport ? '<a href="' + escapeHtml(workflowReport) + '">Playwright HTML report</a>' : '',
   ].filter(Boolean).join(' · ') || 'No workflow link captured';
 
+  const metrics = [
+    ['Evaluated', counts.total ?? 0],
+    ['Passed', counts.passed ?? 0],
+    ['Failed', counts.failed ?? 0],
+    ['Errors', counts.errors ?? 0],
+    ['Missing', counts.missing ?? 0],
+    ['Stale', counts.stale ?? 0],
+    ['Open bugs', counts.openBugLinks ?? 0],
+  ];
+  const metricCells = metrics.map(([label, value]) =>
+    '<td><p><strong>' + escapeHtml(value) + '</strong></p><p>' + escapeHtml(label) + '</p></td>'
+  );
+  const metricRows = [];
+  for (let index = 0; index < metricCells.length; index += 4) {
+    const cells = metricCells.slice(index, index + 4);
+    while (cells.length < 4) cells.push('<td></td>');
+    metricRows.push('<tr>' + cells.join('') + '</tr>');
+  }
+
+  const readinessDrivers = [
+    ['Failed tests', counts.failed],
+    ['Execution errors', counts.errors],
+    ['Missing executions', counts.missing],
+    ['Stale executions', counts.stale],
+    ['Open bug links', counts.openBugLinks],
+  ].filter(([, value]) => Number(value) > 0);
+  const driversHtml = readinessDrivers.length
+    ? '<ul>' + readinessDrivers.map(([label, value]) =>
+      '<li><strong>' + escapeHtml(label) + ':</strong> ' + escapeHtml(value) + '</li>'
+    ).join('') + '</ul>'
+    : '<p>No failed, errored, missing or stale execution counts were recorded in this snapshot.</p>';
+
+  function renderEvidenceRows(rows) {
+    return rows.map((row) => {
+      const issueUrl = 'https://muktabar79.atlassian.net/browse/' + encodeURIComponent(row.key || '');
+      const issueLink = row.key
+        ? '<a href="' + issueUrl + '">' + escapeHtml(row.key) + '</a>'
+        : '—';
+      const result = row.stale && row.status !== 'NOT EXECUTED'
+        ? 'STALE — ' + row.status
+        : row.status;
+      const bugs = (row.bugs ?? []).map((bug) => {
+        const bugUrl = 'https://muktabar79.atlassian.net/browse/' + encodeURIComponent(bug.key || '');
+        return bug.key
+          ? '<a href="' + bugUrl + '">' + escapeHtml(bug.key) + '</a> — ' +
+            escapeHtml(bug.summary) + ' (' + escapeHtml(bug.status) + ')'
+          : escapeHtml(bug.summary);
+      }).join('<br/>') || '—';
+      const reportUrl = safeHttpsUrl(row.reportUrl);
+      const runUrl = safeHttpsUrl(row.runUrl);
+      const evidenceLinks = [
+        runUrl ? '<a href="' + escapeHtml(runUrl) + '">Run</a>' : '',
+        reportUrl ? '<a href="' + escapeHtml(reportUrl) + '">HTML report</a>' : '',
+      ].filter(Boolean).join(' · ') || '—';
+
+      return '<tr><td>' + issueLink + '<br/><small>' + escapeHtml(row.testId || '') +
+        '</small></td><td>' + escapeHtml(row.summary || '—') + '</td><td>' +
+        escapeHtml(row.layer || '—') + '</td><td><strong>' + escapeHtml(result || '—') +
+        '</strong></td><td>' + escapeHtml(row.executedAt || '—') + '</td><td>' +
+        bugs + '</td><td>' + evidenceLinks + '</td></tr>';
+    }).join('');
+  }
+
+  const evaluatedRows = renderEvidenceRows(snapshot.rows ?? []);
+  const exceptedRows = renderEvidenceRows(snapshot.exceptionRows ?? []);
+  const exceptions = (snapshot.exceptions ?? []).map((item) =>
+    '<tr><td><a href="https://muktabar79.atlassian.net/browse/' +
+    encodeURIComponent(item.issueKey || '') + '">' + escapeHtml(item.issueKey) +
+    '</a></td><td>' + escapeHtml(item.reason) + '</td><td>' +
+    escapeHtml(item.createdAt) + '</td></tr>'
+  ).join('');
+
+  const readiness = snapshot.readiness === 'READY' ? 'READY' : 'NOT READY';
+  const scopeSummary = [
+    ['Original in scope', snapshot.originalInScopeCount ?? '—'],
+    ['Excluded', snapshot.excludedCount ?? '—'],
+    ['Superseded', snapshot.supersededCount ?? '—'],
+    ['Captured evidence rows', (snapshot.rows ?? []).length + (snapshot.exceptionRows ?? []).length],
+  ];
+
   return [
-    '<h1>Release overview</h1>',
-    '<p><strong>Release:</strong> ' + escapeHtml(snapshot.releaseName) + '</p>',
-    '<p><strong>QA readiness:</strong> ' + escapeHtml(snapshot.readiness) + '</p>',
-    '<p><strong>Snapshot captured:</strong> ' + escapeHtml(snapshot.createdAt) + '</p>',
-    '<p><strong>Snapshot ID:</strong> ' + escapeHtml(snapshot.id) + '</p>',
+    '<h1>Release decision</h1>',
+    '<table><tbody><tr><th>Release</th><td><strong>' + escapeHtml(snapshot.releaseName) + '</strong></td></tr>' +
+      '<tr><th>QA readiness</th><td><strong>' + escapeHtml(readiness) + '</strong></td></tr>' +
+      '<tr><th>Snapshot captured</th><td>' + escapeHtml(snapshot.createdAt) + '</td></tr>' +
+      '<tr><th>Snapshot ID</th><td><code>' + escapeHtml(snapshot.id) + '</code></td></tr></tbody></table>',
     '<p><a href="https://muktabar79.atlassian.net/jira/software/projects/QACR/summary">Open Jira project and Live Readiness</a></p>',
-    '<h2>Quality summary</h2>',
-    '<table><tbody><tr><th>Evaluated</th><th>Passed</th><th>Failed</th><th>Errors</th><th>Missing</th><th>Stale</th><th>Open Bugs</th></tr><tr>' +
-      ['total','passed','failed','errors','missing','stale','openBugLinks'].map((key) => '<td>' + escapeHtml(snapshot.counts?.[key] ?? 0) + '</td>').join('') +
-      '</tr></tbody></table>',
-    '<p><strong>Freshness threshold:</strong> ' + escapeHtml(snapshot.freshnessThresholdDays) + ' days</p>',
-    '<p><strong>Source evidence generated:</strong> ' + escapeHtml(snapshot.sourceGeneratedAt) + '</p>',
+    '<h2>Quality at a glance</h2>',
+    '<table><tbody>' + metricRows.join('') + '</tbody></table>',
+    '<h2>What needs attention?</h2>',
+    driversHtml,
+    '<p><strong>Freshness threshold:</strong> ' + escapeHtml(snapshot.freshnessThresholdDays) +
+      ' days. <strong>Source evidence generated:</strong> ' +
+      escapeHtml(snapshot.sourceGeneratedAt || '—') + '.</p>',
     '<h2>Latest eligible workflow</h2>',
-    '<p>' + escapeHtml(workflow?.workflowName || workflow?.workflowType || 'Not available') + ' — ' +
-      escapeHtml(workflow?.workflowStatus || 'Unknown') + '</p>',
-    '<p><strong>Started:</strong> ' + escapeHtml(workflow?.startedAt || '—') + '</p>',
-    '<p><strong>Branch:</strong> ' + escapeHtml(workflow?.branch || '—') + '</p>',
-    '<p><strong>Commit:</strong> ' + escapeHtml(workflow?.commitSha || '—') + '</p>',
-    '<p>' + workflowLinks + '</p>',
-    '<h2>Test Case evidence</h2>',
-    '<table><tbody><tr><th>Test Case</th><th>Scenario</th><th>Layer</th><th>Latest result</th><th>Executed</th><th>Scope</th><th>Linked Bugs</th><th>Evidence</th></tr>' +
-      (testRows || '<tr><td colspan="8">No Test Case evidence was captured.</td></tr>') + '</tbody></table>',
+    '<table><tbody>' +
+      '<tr><th>Workflow</th><td>' + escapeHtml(workflow?.workflowName || workflow?.workflowType || 'Not available') + '</td></tr>' +
+      '<tr><th>Status</th><td><strong>' + escapeHtml(workflow?.workflowStatus || 'Unknown') + '</strong></td></tr>' +
+      '<tr><th>Started</th><td>' + escapeHtml(workflow?.startedAt || '—') + '</td></tr>' +
+      '<tr><th>Finished</th><td>' + escapeHtml(workflow?.finishedAt || '—') + '</td></tr>' +
+      '<tr><th>Branch</th><td>' + escapeHtml(workflow?.branch || '—') + '</td></tr>' +
+      '<tr><th>Commit</th><td><code>' + escapeHtml(workflow?.commitSha || '—') + '</code></td></tr>' +
+      '</tbody></table><p>' + workflowLinks + '</p>',
+    '<h2>Test execution evidence</h2>',
+    '<p>Evaluated Test Cases: <strong>' + escapeHtml((snapshot.rows ?? []).length) + '</strong></p>',
+    '<table><tbody><tr><th>Test Case</th><th>Scenario</th><th>Layer</th><th>Latest result</th><th>Executed</th><th>Linked bugs</th><th>Evidence</th></tr>' +
+      (evaluatedRows || '<tr><td colspan="7">No evaluated Test Case evidence was captured.</td></tr>') +
+      '</tbody></table>',
+    '<h2>Excepted Test Cases</h2>',
+    '<p>Test Cases outside the evaluated set are shown separately and are not silently mixed into the pass/fail totals.</p>',
+    '<table><tbody><tr><th>Test Case</th><th>Scenario</th><th>Layer</th><th>Latest result</th><th>Executed</th><th>Linked bugs</th><th>Evidence</th></tr>' +
+      (exceptedRows || '<tr><td colspan="7">No excepted Test Case rows were captured.</td></tr>') +
+      '</tbody></table>',
     '<h2>Approved exceptions</h2>',
-    '<p>' + escapeHtml(snapshot.exceptions?.length ?? 0) + ' exception records were captured with this snapshot.</p>',
+    '<p>' + escapeHtml(snapshot.exceptions?.length ?? 0) + ' approved exception records were captured with this snapshot.</p>',
     '<table><tbody><tr><th>Test Case</th><th>Reason</th><th>Added</th></tr>' +
-      (exceptions || '<tr><td colspan="3">No exceptions were captured.</td></tr>') + '</tbody></table>',
-    '<h2>Assessment notes</h2>',
+      (exceptions || '<tr><td colspan="3">No approved exceptions were captured.</td></tr>') +
+      '</tbody></table>',
+    '<h2>Scope and assessment</h2>',
+    '<table><tbody>' + scopeSummary.map(([label, value]) =>
+      '<tr><th>' + escapeHtml(label) + '</th><td>' + escapeHtml(value) + '</td></tr>'
+    ).join('') + '</tbody></table>',
     '<p>This page documents a point-in-time Release Snapshot. It does not recalculate Live Readiness. Later Jira changes or test executions do not alter this captured assessment.</p>',
   ].join('');
 }
-
 async function confluenceRequest(path, method, body) {
   const response = await api.asUser().requestConfluence(path, {
     method,
