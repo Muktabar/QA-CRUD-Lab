@@ -1,6 +1,6 @@
 modules:
   macro:
-    - key: confluence-release-dashboard
+    - key: confluence-release-dash
       resource: release-dashboard-resource
       resolver:
         function: resolver
