@@ -38,7 +38,8 @@ The generated page contains:
 - Captured Test Case evidence, result, execution timestamp, layer and scope.
 - Linked Jira Bugs.
 - Captured exception reasons and metadata.
-- A link back to the Jira project / Live Readiness entry point.\n- A statement that the page represents a point-in-time snapshot and does not recalculate readiness.
+- A link back to the Jira project / Live Readiness entry point.
+- A statement that the page represents a point-in-time snapshot and does not recalculate readiness.
 
 Dynamic text is HTML-escaped. Evidence links are restricted to the approved GitHub Actions and GitHub Pages hosts. The public readiness HTML report is not embedded automatically; its sanitization must be approved separately before adding a public link. Jira issue links are generated from validated issue keys and the known Jira site.
 
