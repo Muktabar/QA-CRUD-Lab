@@ -289,7 +289,7 @@ Never place credentials in source code or commit \`.env\` files.
 | \`tests/scripts/report-junit-to-jira.mjs\` | JUnit parsing and Jira/Forge reporting |
 | \`.github/workflows/\` | CI, execution, configuration and publication workflows |
 | \`qa-crud-lab-test-history/\` | Atlassian Forge app |
-| \`PROJECT_PLAN_AND_ROADMAP.md\` | Project decisions, history and next milestones |
+| \`docs/architecture/Confluence_Release_Snapshot_Publishing.md\` | Snapshot-based Confluence publishing design and operation |\n| \`PROJECT_PLAN_AND_ROADMAP.md\` | Project decisions, history and next milestones |
 
 ## Current status and next milestone
 
@@ -297,7 +297,7 @@ The core portfolio demonstrates the full path from test design to automated exec
 
 1. Finish the Live Readiness UI polish and correct the tri-state sorting interaction; status filters already work, while sorting is being corrected.
 2. Complete a reliable nightly TEST Smoke scheduled-run verification.
-3. Finish the manual **Publish to Confluence** action using an immutable Release Snapshot, with safe permissions and idempotent page updates.
+3. Verify and complete the snapshot-based **Publish to Confluence** integration now implemented on a feature branch; validate Forge scopes, deployment, page permissions and idempotent republishing.
 4. Verify public report sanitization and complete a final recruiter-facing documentation/demo pass.
 
 See [PROJECT_PLAN_AND_ROADMAP.md](PROJECT_PLAN_AND_ROADMAP.md) for the detailed status and decisions.
