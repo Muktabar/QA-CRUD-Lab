@@ -230,6 +230,10 @@ The Forge project page groups workflow records into:
 
 Each workflow execution record captures identifying and traceability information such as the GitHub run and attempt, workflow type, environment, branch, commit, run URL, timestamps, overall status and aggregate test counts. Individual test records are associated with their parent workflow execution.
 
+**Example – workflow execution history in Jira/Forge:**
+
+![Jira Forge Workflow Execution Report showing TEST Smoke execution history, results, test counts and GitHub Actions links](docs/images/jira-workflow-execution.webp)
+
 A workflow outcome and a test outcome are different concepts. For example, a test may fail while the reporting steps successfully upload evidence and update Jira/Forge. The UI and stored history keep those facts distinct.
 
 Production Smoke workflow-level reporting is intentionally outside the current MVP.
@@ -249,6 +253,10 @@ The current MVP:
 
 A passing result does not erase the historical failure. The current view derives a current state from eligible evidence; the underlying execution history remains intact. Bug links are visible context and are not automatically treated as release blockers by the current MVP. The model is not a full release/version-scoped risk engine.
 
+**Example – Live Readiness dashboard:**
+
+![Jira Forge Live Readiness dashboard showing the release verdict, quality metrics, execution distribution and test case exceptions](docs/images/jira-live-readiness-overview.webp)
+
 ### Release Snapshots and Confluence dashboard
 
 Release Snapshots capture a point-in-time readiness assessment. They preserve the assessment and its evidence independently from later Live Readiness changes. A new execution can change the current readiness view, but it must not silently rewrite an existing snapshot.
@@ -262,6 +270,10 @@ The snapshot publishing flow is integrated with Confluence:
 - The Confluence page can use the editor's wider/max-width setting to give the macro more room.
 
 The dashboard's visual-polish and evidence-interaction improvements have been merged to `main`. The latest merged changes add client-side search, result/layer/bug filters, sorting and pagination to the detailed evidence table. These latest UI changes still require Forge lint, deployment to the development environment and in-page verification before they should be described as validated in the live macro.
+
+**Example – Confluence stakeholder-facing Release Snapshot:**
+
+![Confluence QA Release Dashboard showing the captured release decision, execution quality, quality metrics, CI/CD execution and detailed QA evidence](docs/images/confluence-release-snapshot-overview.webp)
 
 ### HTML reports and evidence archive
 
