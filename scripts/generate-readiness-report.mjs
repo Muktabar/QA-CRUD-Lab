@@ -44,6 +44,7 @@ const html = generateReadinessHtmlReport(report, {
   release: input.release || 'Not specified',
   title: input.title || 'QA Readiness Report',
   exceptions: input.exceptions || [],
+  publicSafe: input.publicSafe !== false,
 });
 await writeFile(resolve(outputPath), html, 'utf8');
 console.log('HTML readiness report written to ' + resolve(outputPath));

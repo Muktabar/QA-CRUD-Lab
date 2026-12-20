@@ -1,0 +1,212 @@
+name: 04 · SECURITY — Purge legacy public Playwright evidence
+
+on:
+  workflow_dispatch:
+    inputs:
+      confirm:
+        description: Type PURGE to delete legacy raw artifacts and reset the public report archive
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: public-evidence-security-cleanup
+  cancel-in-progress: false
+
+jobs:
+  purge:
+    if: inputs.confirm == 'PURGE'
+    name: Remove legacy raw reports and redeploy safe Pages content
+    runs-on: ubuntu-latest
+    permissions:
+      actions: write
+      contents: write
+      pages: write
+      id-token: write
+
+    steps:
+      - name: Checkout main
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+
+      - name: Delete legacy raw report and Pages artifacts
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const owner = context.repo.owner;
+            const repo = context.repo.repo;
+            const allArtifacts = [];
+            for (let page = 1; ; page++) {
+              const { data } = await github.rest.actions.listArtifactsForRepo({
+                owner, repo, per_page: 100, page,
+              });
+              allArtifacts.push(...data.artifacts);
+              if (data.artifacts.length < 100) break;
+            }
+
+            const legacyPattern = /^(?:playwright-|jira-single-test-|test-smoke-report(?:-|$)|production-smoke-report(?:-|$)|junit-validation-|github-pages$)/i;
+            const targets = allArtifacts.filter((artifact) => legacyPattern.test(artifact.name));
+            core.info(`Found ${allArtifacts.length} artifacts; deleting ${targets.length} legacy raw-report / Pages artifacts.`);
+
+            let deleted = 0;
+            for (const artifact of targets) {
+              await github.rest.actions.deleteArtifact({
+                owner, repo, artifact_id: artifact.id,
+              });
+              deleted++;
+              core.info(`Deleted ${artifact.name} (ID ${artifact.id}, ${artifact.size_in_bytes} bytes).`);
+            }
+            core.info(`Deleted ${deleted} legacy artifacts. Sanitized public-summary artifacts are retained.`);
+
+      - name: Rewrite the public archive with sanitized files only
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          git fetch origin main playwright-report-archive
+          rm -rf /tmp/old-public-archive /tmp/safe-public-archive
+          mkdir -p /tmp/old-public-archive /tmp/safe-public-archive
+          git archive origin/playwright-report-archive reports readiness | tar -x -C /tmp/old-public-archive
+
+          python - <<'PY'
+          import pathlib
+          import shutil
+
+          source = pathlib.Path("/tmp/old-public-archive")
+          destination = pathlib.Path("/tmp/safe-public-archive")
+
+          reports = source / "reports"
+          if reports.exists():
+              for index in reports.glob("*/index.html"):
+                  try:
+                      content = index.read_text(encoding="utf-8")
+                  except (OSError, UnicodeDecodeError):
+                      continue
+                  if "<!-- QA-CRUD-LAB-PUBLIC-SUMMARY -->" not in content:
+                      continue
+                  target = destination / "reports" / index.parent.name / "index.html"
+                  target.parent.mkdir(parents=True, exist_ok=True)
+                  shutil.copyfile(index, target)
+
+          readiness = source / "readiness"
+          if readiness.exists():
+              for page in readiness.rglob("*.html"):
+                  try:
+                      content = page.read_text(encoding="utf-8")
+                  except (OSError, UnicodeDecodeError):
+                      continue
+                  if '<meta name="qa-crud-lab-public-readiness" content="v1">' not in content:
+                      continue
+                  target = destination / "readiness" / page.relative_to(readiness)
+                  target.parent.mkdir(parents=True, exist_ok=True)
+                  shutil.copyfile(page, target)
+          PY
+
+          archive_branch="sanitized-archive-${GITHUB_RUN_ID}"
+          git checkout --orphan "$archive_branch" origin/main
+          rm -rf reports readiness
+          mkdir -p reports readiness
+          if [ -d /tmp/safe-public-archive/reports ]; then
+            cp -a /tmp/safe-public-archive/reports/. reports/
+          fi
+          if [ -d /tmp/safe-public-archive/readiness ]; then
+            cp -a /tmp/safe-public-archive/readiness/. readiness/
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git commit -m "Security: reset public archive to sanitized evidence only"
+          git push --force origin "HEAD:refs/heads/playwright-report-archive"
+
+      - name: Checkout sanitized archive for Pages deployment
+        uses: actions/checkout@v4
+        with:
+          ref: playwright-report-archive
+          path: report-history
+
+      - name: Assemble sanitized public site
+        run: |
+          mkdir -p public-site/reports public-site/readiness
+          python - <<'PY'
+          import html
+          import pathlib
+          import shutil
+
+          archive = pathlib.Path("report-history")
+          root = pathlib.Path("public-site")
+
+          for index in (archive / "reports").glob("*/index.html"):
+              try:
+                  content = index.read_text(encoding="utf-8")
+              except (OSError, UnicodeDecodeError):
+                  continue
+              if "<!-- QA-CRUD-LAB-PUBLIC-SUMMARY -->" not in content:
+                  continue
+              target = root / "reports" / index.parent.name / "index.html"
+              target.parent.mkdir(parents=True, exist_ok=True)
+              shutil.copyfile(index, target)
+
+          for page in (archive / "readiness").rglob("*.html"):
+              try:
+                  content = page.read_text(encoding="utf-8")
+              except (OSError, UnicodeDecodeError):
+                  continue
+              if '<meta name="qa-crud-lab-public-readiness" content="v1">' not in content:
+                  continue
+              target = root / "readiness" / page.relative_to(archive / "readiness")
+              target.parent.mkdir(parents=True, exist_ok=True)
+              shutil.copyfile(page, target)
+
+          readiness = root / "readiness" / "live-readiness.html"
+          history = root / "readiness" / "history"
+          history_pages = sorted(
+              (p for p in history.glob("*.html") if p.name != "index.html"),
+              key=lambda p: p.name, reverse=True
+          ) if history.exists() else []
+          if history.exists():
+              links = "".join(
+                  '<li><a href="/QA-CRUD-Lab/readiness/history/' + html.escape(p.name, quote=True) +
+                  '">' + html.escape(p.stem) + '</a></li>' for p in history_pages
+              )
+              (history / "index.html").write_text(
+                  '<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Readiness history</title></head>'
+                  '<body><h1>Public-safe Readiness history</h1><ul>' + links + '</ul></body></html>',
+                  encoding="utf-8",
+              )
+
+          report_dirs = sorted(
+              (p for p in (root / "reports").iterdir() if p.is_dir()),
+              key=lambda p: p.name, reverse=True
+          )
+          report_links = "".join(
+              '<li><a href="/QA-CRUD-Lab/reports/' + html.escape(p.name, quote=True) +
+              '/index.html">Playwright run ' + html.escape(p.name) + '</a></li>'
+              for p in report_dirs
+          )
+          readiness_link = (
+              '<p><a href="/QA-CRUD-Lab/readiness/live-readiness.html">Open public-safe Live Readiness summary</a></p>'
+              if readiness.exists() else '<p>No public-safe Readiness summary is currently published.</p>'
+          )
+          (root / "index.html").write_text(
+              '<!doctype html><html lang="en"><head><meta charset="utf-8"><title>QA-CRUD-Lab Public Reports</title></head>'
+              '<body><h1>QA-CRUD-Lab Public Reports</h1>' + readiness_link +
+              '<h2>Sanitized Playwright summaries</h2><ul>' + report_links + '</ul></body></html>',
+              encoding="utf-8",
+          )
+          (root / ".nojekyll").touch()
+          PY
+
+      - name: Configure GitHub Pages
+        uses: actions/configure-pages@v5
+
+      - name: Upload sanitized Pages artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: public-site
+
+      - name: Deploy sanitized GitHub Pages site
+        uses: actions/deploy-pages@v4

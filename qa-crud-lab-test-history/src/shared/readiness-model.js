@@ -85,10 +85,9 @@ function ageInDays(value, now) {
 }
 
 function getPublishedReportUrl(workflow) {
-  const [owner, repository] = (workflow?.repository ?? '').split('/');
   const runId = String(workflow?.runId ?? '');
-  if (!owner || !repository || !runId || [...runId].some((char) => char < '0' || char > '9')) return '';
-  return `https://${owner.toLowerCase()}.github.io/${repository}/reports/${runId}/index.html`;
+  if (!runId || [...runId].some((char) => char < '0' || char > '9')) return '';
+  return `https://muktabar.github.io/QA-CRUD-Lab/reports/${runId}/index.html`;
 }
 
 /**

@@ -18,9 +18,9 @@ QA-CRUD-Lab is an Employee Management application and an end-to-end demonstratio
 
 | Resource | What it demonstrates |
 |---|---|
-| [Live Readiness HTML report](https://muktab.github.io/QA-CRUD-Lab/readiness/live-readiness.html) | A published, report-style view of readiness evidence |
-| [Readiness report archive](https://muktab.github.io/QA-CRUD-Lab/readiness/history/) | Historical published readiness reports |
-| [Playwright report publication workflow](https://github.com/Muktabar/QA-CRUD-Lab/actions/workflows/publish-playwright-pages.yml) | Publication runs and per-run report evidence |
+| [Live Readiness HTML report](https://muktabar.github.io/QA-CRUD-Lab/readiness/live-readiness.html) | A published, report-style view of readiness evidence |
+| [Readiness report archive](https://muktabar.github.io/QA-CRUD-Lab/readiness/history/) | Historical published readiness reports |
+| [Sanitized Playwright summary publication workflow](https://github.com/Muktabar/QA-CRUD-Lab/actions/workflows/publish-playwright-pages.yml) | Publication runs and per-run report evidence |
 | [Requirements](docs/requirements/) | Application requirements and traceability baseline |
 | [Test case specifications](docs/test-cases/) | Designed coverage by test layer |
 | [Playwright tests](tests/) | Executable UI, API, database and E2E tests |
@@ -60,8 +60,10 @@ flowchart TD
     D --> E[Frontend UI]
     D --> F[Express REST API]
     D --> G[PostgreSQL]
-    D --> H[JUnit, HTML, screenshots and traces]
+    D --> H[JUnit + runner-local HTML, traces and screenshots]
     H --> I[Jira result reporter]
+    H --> P[Sanitized summary JSON]
+    P --> R[GitHub Pages archive]
     I --> B
     I --> J[Forge authenticated ingestion]
     J --> K[Forge KVS execution history]
@@ -70,7 +72,7 @@ flowchart TD
     M --> N[Live Readiness view]
     N --> O[Shared readiness model]
     O --> P[Release Snapshots]
-    O --> Q[Generated HTML report]
+    O --> Q[Public-safe readiness HTML]
     Q --> R[GitHub Pages archive]
     P --> S[Confluence release snapshot page]\n    S --> T[Forge visual release dashboard macro]
 \`\`\`
@@ -109,7 +111,7 @@ Local development can use PostgreSQL in Docker Compose.
 | Jira extension | Atlassian Forge, UI Kit | Test History, workflow report and readiness UI |
 | Forge storage | Forge KVS | Per-test and workflow execution history |
 | Hosting | Vercel, Render | Frontend and API |
-| Report hosting | GitHub Pages | Browser-accessible report publication and archive |
+| Report hosting | GitHub Pages | Public-safe readiness and Playwright summaries |
 | Version control | Git, GitHub | Source control, branches, pull requests and workflows |
 
 ## Test strategy
@@ -152,7 +154,7 @@ See [tests/README.md](tests/README.md) for suite tags, exact test IDs, local con
 
 ### Demonstrating failure handling
 
-The test package currently retains an intentionally failing UI assertion (\`FE-UI-001\`) as a reporting demonstration. It exercises the failure path: JUnit output, Jira latest-result updates, Forge history and failure evidence. It is a deliberate portfolio fixture, not a claim that the application defect is unresolved. Consequently, a Regression run can contain a failed test by design; reviewers should inspect the test result and evidence rather than treating a red workflow as proof that reporting failed.
+The test package currently retains an intentionally failing UI assertion (\`FE-UI-001\`) as a reporting demonstration. It exercises the failure path: JUnit output, Jira latest-result updates, Forge history and a sanitized public summary. Raw HTML reports, traces and screenshots remain runner-local and are not uploaded from this public repository. It is a deliberate portfolio fixture, not a claim that the application defect is unresolved. Consequently, a Regression run can contain a failed test by design; reviewers should inspect the test result and evidence rather than treating a red workflow as proof that reporting failed.
 
 ## CI/CD and execution workflows
 
@@ -160,13 +162,13 @@ GitHub Actions workflows live in [\`.github/workflows/\`](.github/workflows/).
 
 | Workflow | Trigger | Purpose |
 |---|---|---|
-| PR Validation | Pull request to \`main\` | TypeScript validation and trusted same-repository TEST Smoke |
+| PR Validation | Pull request to `main` | TypeScript, public-evidence redaction, full-history Gitleaks and docs/PDF privacy scans, plus trusted same-repository TEST Smoke |
 | Jira Single Test Case | Jira Automation dispatch | Execute one allowlisted Test Case |
 | TEST Smoke | Manual, Jira suite trigger or nightly schedule | Critical functional TEST checks |
 | TEST Regression | Manual or Jira suite trigger | Full functional TEST suite |
 | Production Smoke | Manual | Read-only Production health checks |
 | Nightly TEST Smoke Configuration | Manual workflow dispatch | Enable/disable the nightly schedule or change its cron expression |
-| Playwright report publication | Completion of supported main-branch test workflows | Publish browser-hosted report evidence and archive history |
+| Sanitized Playwright summary publication | Completion of supported main-branch test workflows | Publish public-safe per-run summaries and archive history |
 
 ### Nightly TEST Smoke
 
@@ -177,7 +179,7 @@ Nightly TEST Smoke is enabled through a repository configuration file and can be
 
 GitHub Actions cron expressions use **UTC**. The scheduled workflow checks the enabled flag before starting tests; manual TEST Smoke runs remain available even when the nightly schedule is disabled. The current schedule is maintained in \`.github/workflows/manual-test-smoke.yml\`, and the enabled state in \`.github/nightly-test-smoke.json\`.
 
-The scheduled workflow uses the same TEST environment, Playwright suite, Jira/Forge reporting and evidence upload path as a manual TEST Smoke run. GitHub may delay scheduled events; a manual dispatch validates the test workflow but does not validate the scheduler itself.
+The scheduled workflow uses the same TEST environment, Playwright suite and Jira/Forge reporting path as a manual TEST Smoke run. It uploads only a sanitized summary JSON artifact. GitHub may delay scheduled events; a manual dispatch validates the test workflow but does not validate the scheduler itself.
 
 ## Jira and Forge reporting
 
@@ -225,17 +227,17 @@ The snapshot publishing flow is integrated with Confluence:
 - Confluence is the stakeholder-facing presentation and page-history layer; Jira/Forge remains the source of truth.
 - The Confluence page can use the editor's wider/max-width setting to give the macro more room.
 
-The dashboard's visual-polish and evidence-interaction improvements have been merged to `main`. The latest merged changes add client-side search, result/layer/bug filters, sorting and pagination to the detailed evidence table. These latest UI changes still require Forge lint, deployment to the development environment and in-page verification before they should be described as validated in the live macro.
+The dashboard's visual-polish and evidence-interaction improvements have been merged and deployed to the development Forge environment. PRs #60 and #61 improved the release decision hierarchy and added search, result/layer/bug filters, sorting and pagination. PR #63 completed dropdown alignment, the User Story column and the All pagination option. The controls were verified in the existing Confluence macro. Public Live Readiness HTML is generated server-side in Forge from structured report data, uses the public-safe field allowlist, and can only be published by QACR project administrators.
 
 ### HTML reports and evidence archive
 
 The readiness HTML report is generated from the same readiness model used by the Forge view. This keeps the core calculations shared while allowing a browser-friendly report to be published independently.
 
-- [Latest readiness HTML report](https://muktab.github.io/QA-CRUD-Lab/readiness/live-readiness.html)
-- [Readiness report history](https://muktab.github.io/QA-CRUD-Lab/readiness/history/)
-- [Playwright report archive](https://muktab.github.io/QA-CRUD-Lab/reports/)
+- [Latest readiness HTML report](https://muktabar.github.io/QA-CRUD-Lab/readiness/live-readiness.html)
+- [Readiness report history](https://muktabar.github.io/QA-CRUD-Lab/readiness/history/)
+- [Public QA reports](https://muktabar.github.io/QA-CRUD-Lab/)
 
-Playwright reports are published from supported main-branch TEST Smoke, TEST Regression and Single Test workflow runs. The separate GitHub Actions artifact remains useful for raw downloadable output and failure attachments; artifacts have finite retention, while the Pages archive provides stable browser links.
+Supported main-branch TEST Smoke, TEST Regression and Single Test runs publish a per-run HTML summary containing only stable Test IDs, coarse outcomes and durations. GitHub Actions artifacts in this public repository are also readable by anyone with repository read access, so workflows upload only sanitized summary JSON (one-day retention). Raw HTML reports, JUnit XML, traces, screenshots and failure diagnostics are not uploaded. The Pages archive stores only marked sanitized summaries.
 
 **Publication security matters:** this repository is public. Do not publish raw Jira responses, private issue details, personal information, credentials, internal URLs or production data to GitHub Pages. Public reports must contain only data explicitly approved for public demonstration.
 
@@ -247,7 +249,7 @@ Playwright reports are published from supported main-branch TEST Smoke, TEST Reg
 | TEST | API | [qa-crud-lab-api-test.onrender.com](https://qa-crud-lab-api-test.onrender.com) |
 | Production | API | [qa-crud-lab-api.onrender.com](https://qa-crud-lab-api.onrender.com) |
 
-The Production API is included to demonstrate read-only availability checks. Do not use it for CRUD or destructive automation.
+The TEST demo API exposes unauthenticated employee CRUD to support the portfolio demonstration and automation; it must contain synthetic data only. Never enter real employee names, birthdays, email addresses or home addresses. The backend now supports a read-only mode through `API_READ_ONLY=true`; enable this variable on the Render Production API service (leave it unset/false on TEST) so Production Smoke remains read-only in practice, not just by test convention. Until that Render setting is enabled, the Production API still accepts CRUD requests. This is not a production-ready employee service; a real deployment requires authentication/authorization and explicit write controls. The database client also currently disables TLS certificate verification when `DB_SSL=true`; this remains a hardening item to validate against the managed database before changing it.
 
 ## Run the tests locally
 
@@ -310,15 +312,16 @@ Completed and demonstrated:
 - Manual snapshot publication to Confluence, including updating the existing page when the same snapshot is republished.
 - A working **QA Release Dashboard** Forge macro embedded in the existing Confluence Release Snapshot page.
 - A full-width Confluence page layout for the dashboard.
-- Merged dashboard improvements for the release decision hierarchy, KPI presentation, risk summary, workflow metadata and evidence ordering.
-- Merged client-side evidence search, filters, sorting and pagination. The latest macro changes still need to be deployed and verified in Confluence.
+- PR #60: release decision hierarchy, KPI presentation, risk summary, workflow metadata and evidence ordering.
+- PR #61: client-side search, result/layer/bug filters, sorting and pagination.
+- PR #63: dropdown alignment, User Story column and All pagination option. The merged macro changes were deployed and verified in Confluence.
 
 Remaining focus:
-1. Deploy and verify the latest merged Forge macro changes (PRs #60 and #61), then test search, result/layer/bug filters, sorting and pagination against the existing immutable snapshot.
-2. Finish any remaining Live Readiness UI interaction polish, keeping it distinct from the new Confluence macro controls.
-3. Verify an actual nightly TEST Smoke scheduled event.
-4. Complete the final public-data/security review and recruiter-facing walkthrough.
-5. Record the Vercel skip-build behavior observed on workflow-only changes as a non-blocking improvement for later investigation.
+1. Merge and run the public-evidence security cleanup workflow; verify legacy raw artifacts and public report paths are removed.
+2. Complete the historical Git credential scan and remaining documentation/privacy checks.
+3. Complete the recruiter-facing walkthrough and final go/no-go review.
+4. Verify an actual nightly TEST Smoke scheduled event (deferred until the security review is complete).
+5. Investigate the Vercel skip-build behavior later as a non-blocking improvement.
 
 See [PROJECT_PLAN_AND_ROADMAP.md](PROJECT_PLAN_AND_ROADMAP.md) for detailed status, decisions and acceptance criteria.
 

@@ -4,6 +4,9 @@ name: 04 · CI — Deployment Smoke
 on:
   deployment_status:
 
+permissions:
+  contents: read
+
 jobs:
   test-smoke:
     name: Run Smoke After TEST Deployment
@@ -18,6 +21,7 @@ jobs:
 
     env:
       BASE_URL: ${{ vars.BASE_URL }}
+      FRONTEND_URL: https://qa-crud-lab-test.vercel.app/
       DB_HOST: ${{ secrets.DB_HOST }}
       DB_PORT: ${{ secrets.DB_PORT }}
       DB_NAME: ${{ secrets.DB_NAME }}
@@ -38,6 +42,10 @@ jobs:
         run: npm ci
         working-directory: tests
 
+      - name: Install Chromium and system dependencies
+        run: npx playwright install --with-deps chromium
+        working-directory: tests
+
       - name: Validate required configuration
         run: |
           test -n "$BASE_URL"
@@ -52,11 +60,16 @@ jobs:
         run: npm run test:test-smoke
         working-directory: tests
 
-      - name: Upload Playwright report
+      - name: Build public-safe Playwright summary
+        if: always()
+        working-directory: .
+        run: python .github/scripts/build-public-playwright-summary.py --junit "tests/test-results-test-smoke/junit.xml" --output tests/public-summary.json
+
+      - name: Upload sanitized summary only
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: test-smoke-report
-          path: tests/playwright-report/
+          name: public-summary-${{ github.run_id }}-${{ github.run_attempt }}
+          path: tests/public-summary.json
           if-no-files-found: ignore
-          retention-days: 14
+          retention-days: 1

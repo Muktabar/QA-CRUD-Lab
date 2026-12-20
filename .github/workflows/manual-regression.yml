@@ -53,18 +53,19 @@ jobs:
           DB_PASSWORD: ${{ secrets.DB_PASSWORD }}
           DB_SSL: ${{ secrets.DB_SSL }}
 
-      - name: Upload Playwright report and failure evidence
-        id: upload-report
+      - name: Build public-safe Playwright summary
+        if: always()
+        working-directory: .
+        run: python .github/scripts/build-public-playwright-summary.py --junit "tests/test-results/junit.xml" --output tests/public-summary.json
+
+      - name: Upload sanitized summary only
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: playwright-manual-regression-${{ github.run_id }}
-          path: |
-            tests/playwright-report/
-            tests/test-results/
+          name: public-summary-${{ github.run_id }}-${{ github.run_attempt }}
+          path: tests/public-summary.json
           if-no-files-found: ignore
-          retention-days: 14
-
+          retention-days: 1
       - name: Report Playwright results to Jira and Forge
         if: always()
         env:
@@ -97,5 +98,5 @@ jobs:
             echo '## Manual TEST regression'
             echo "- Regression result: ${REGRESSION_RESULT}"
             echo '- Production smoke and local infrastructure tests are excluded.'
-            echo '- Download the Playwright HTML report and failure evidence from this run’s artifacts.'
+            echo '- Download the sanitized test summary from this run’s artifacts. Raw reports, traces and screenshots are not uploaded from this public repository.'
           } >> "$GITHUB_STEP_SUMMARY"
