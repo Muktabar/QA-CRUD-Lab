@@ -202,6 +202,12 @@ function snapshotPublicationKey(snapshotId) {
 
 function buildReleaseSnapshotPage(snapshot) {
   const counts = snapshot.counts ?? {};
+  const evaluated = Number(counts.total ?? 0);
+  const passed = Number(counts.passed ?? 0);
+  const passRate = evaluated > 0 ? Math.round((passed / evaluated) * 100) : 0;
+  const readiness = snapshot.readiness === 'READY' ? 'READY' : 'NOT READY';
+  const verdictColor = readiness === 'READY' ? '#e3fcef' : '#ffebe6';
+  const verdictTextColor = readiness === 'READY' ? '#006644' : '#bf2600';
   const workflow = snapshot.latestWorkflow;
   const workflowRun = safeHttpsUrl(workflow?.runUrl);
   const workflowReport = safeHttpsUrl(workflow?.reportUrl);
@@ -211,22 +217,21 @@ function buildReleaseSnapshotPage(snapshot) {
   ].filter(Boolean).join(' · ') || 'No workflow link captured';
 
   const metrics = [
-    ['Evaluated', counts.total ?? 0],
-    ['Passed', counts.passed ?? 0],
-    ['Failed', counts.failed ?? 0],
-    ['Errors', counts.errors ?? 0],
-    ['Missing', counts.missing ?? 0],
-    ['Stale', counts.stale ?? 0],
-    ['Open bugs', counts.openBugLinks ?? 0],
+    ['Passed', counts.passed ?? 0, '#e3fcef', '#006644'],
+    ['Failed', counts.failed ?? 0, '#ffebe6', '#bf2600'],
+    ['Errors', counts.errors ?? 0, '#ffebe6', '#bf2600'],
+    ['Missing', counts.missing ?? 0, '#fff0b3', '#7f5f01'],
+    ['Stale', counts.stale ?? 0, '#fff0b3', '#7f5f01'],
+    ['Open bugs', counts.openBugLinks ?? 0, '#deebff', '#0747a6'],
   ];
-  const metricCells = metrics.map(([label, value]) =>
-    '<td><p><strong>' + escapeHtml(value) + '</strong></p><p>' + escapeHtml(label) + '</p></td>'
+  const metricCells = metrics.map(([label, value, background, foreground]) =>
+    '<td style="background-color:' + background + ';text-align:center;padding:14px 8px;">' +
+    '<p><strong style="font-size:22px;color:' + foreground + ';">' + escapeHtml(value) +
+    '</strong></p><p><strong>' + escapeHtml(label) + '</strong></p></td>'
   );
   const metricRows = [];
-  for (let index = 0; index < metricCells.length; index += 4) {
-    const cells = metricCells.slice(index, index + 4);
-    while (cells.length < 4) cells.push('<td></td>');
-    metricRows.push('<tr>' + cells.join('') + '</tr>');
+  for (let index = 0; index < metricCells.length; index += 3) {
+    metricRows.push('<tr>' + metricCells.slice(index, index + 3).join('') + '</tr>');
   }
 
   const readinessDrivers = [
@@ -236,7 +241,7 @@ function buildReleaseSnapshotPage(snapshot) {
     ['Stale executions', counts.stale],
     ['Open bug links', counts.openBugLinks],
   ].filter(([, value]) => Number(value) > 0);
-  const driversHtml = readinessDrivers.length
+  const attentionHtml = readinessDrivers.length
     ? '<ul>' + readinessDrivers.map(([label, value]) =>
       '<li><strong>' + escapeHtml(label) + ':</strong> ' + escapeHtml(value) + '</li>'
     ).join('') + '</ul>'
@@ -246,11 +251,13 @@ function buildReleaseSnapshotPage(snapshot) {
     return rows.map((row) => {
       const issueUrl = 'https://muktabar79.atlassian.net/browse/' + encodeURIComponent(row.key || '');
       const issueLink = row.key
-        ? '<a href="' + issueUrl + '">' + escapeHtml(row.key) + '</a>'
+        ? '<a href="' + issueUrl + '"><strong>' + escapeHtml(row.key) + '</strong></a>'
         : '—';
       const result = row.stale && row.status !== 'NOT EXECUTED'
         ? 'STALE — ' + row.status
         : row.status;
+      const resultColor = result === 'PASSED' ? '#e3fcef' :
+        (result === 'FAILED' || result.startsWith('STALE') || result === 'ERROR' ? '#ffebe6' : '#fff0b3');
       const bugs = (row.bugs ?? []).map((bug) => {
         const bugUrl = 'https://muktabar79.atlassian.net/browse/' + encodeURIComponent(bug.key || '');
         return bug.key
@@ -264,12 +271,12 @@ function buildReleaseSnapshotPage(snapshot) {
         runUrl ? '<a href="' + escapeHtml(runUrl) + '">Run</a>' : '',
         reportUrl ? '<a href="' + escapeHtml(reportUrl) + '">HTML report</a>' : '',
       ].filter(Boolean).join(' · ') || '—';
-
       return '<tr><td>' + issueLink + '<br/><small>' + escapeHtml(row.testId || '') +
         '</small></td><td>' + escapeHtml(row.summary || '—') + '</td><td>' +
-        escapeHtml(row.layer || '—') + '</td><td><strong>' + escapeHtml(result || '—') +
-        '</strong></td><td>' + escapeHtml(row.executedAt || '—') + '</td><td>' +
-        bugs + '</td><td>' + evidenceLinks + '</td></tr>';
+        escapeHtml(row.layer || '—') + '</td><td style="background-color:' + resultColor +
+        ';"><strong>' + escapeHtml(result || '—') + '</strong></td><td>' +
+        escapeHtml(row.executedAt || '—') + '</td><td>' + bugs + '</td><td>' +
+        evidenceLinks + '</td></tr>';
     }).join('');
   }
 
@@ -282,7 +289,6 @@ function buildReleaseSnapshotPage(snapshot) {
     escapeHtml(item.createdAt) + '</td></tr>'
   ).join('');
 
-  const readiness = snapshot.readiness === 'READY' ? 'READY' : 'NOT READY';
   const scopeSummary = [
     ['Original in scope', snapshot.originalInScopeCount ?? '—'],
     ['Excluded', snapshot.excludedCount ?? '—'],
@@ -290,36 +296,60 @@ function buildReleaseSnapshotPage(snapshot) {
     ['Captured evidence rows', (snapshot.rows ?? []).length + (snapshot.exceptionRows ?? []).length],
   ];
 
+  const workflowStatus = escapeHtml(workflow?.workflowStatus || 'Unknown');
+  const workflowStatusColor = String(workflow?.workflowStatus || '').toLowerCase() === 'success'
+    ? '#e3fcef' : '#ffebe6';
+
   return [
-    '<h1>Release decision</h1>',
-    '<table><tbody><tr><th>Release</th><td><strong>' + escapeHtml(snapshot.releaseName) + '</strong></td></tr>' +
-      '<tr><th>QA readiness</th><td><strong>' + escapeHtml(readiness) + '</strong></td></tr>' +
-      '<tr><th>Snapshot captured</th><td>' + escapeHtml(snapshot.createdAt) + '</td></tr>' +
-      '<tr><th>Snapshot ID</th><td><code>' + escapeHtml(snapshot.id) + '</code></td></tr></tbody></table>',
-    '<p><a href="https://muktabar79.atlassian.net/jira/software/projects/QACR/summary">Open Jira project and Live Readiness</a></p>',
+    '<h1>Release quality dashboard</h1>',
+    '<p>Executive view of the captured release assessment. Review the decision first, then use the evidence sections to investigate.</p>',
+    '<table><tbody><tr>' +
+      '<td style="width:50%;background-color:' + verdictColor + ';padding:18px;">' +
+        '<p><strong>RELEASE DECISION</strong></p>' +
+        '<p><strong style="font-size:26px;color:' + verdictTextColor + ';">' + readiness + '</strong></p>' +
+        '<p><strong>' + escapeHtml(snapshot.releaseName) + '</strong></p>' +
+        '<p>Snapshot captured: ' + escapeHtml(snapshot.createdAt) + '</p>' +
+      '</td>' +
+      '<td style="width:50%;padding:18px;">' +
+        '<p><strong>EXECUTION PASS RATE</strong></p>' +
+        '<p><strong style="font-size:30px;">' + passRate + '%</strong></p>' +
+        '<p>' + escapeHtml(passed) + ' passed out of ' + escapeHtml(evaluated) + ' evaluated Test Cases</p>' +
+        '<p><strong>Freshness threshold:</strong> ' + escapeHtml(snapshot.freshnessThresholdDays) + ' days</p>' +
+      '</td></tr></tbody></table>',
     '<h2>Quality at a glance</h2>',
-    '<table><tbody>' + metricRows.join('') + '</tbody></table>',
+    '<table><tbody>' + metricRows.join('') +
+      '<tr><td colspan="3" style="background-color:#f4f5f7;padding:10px;">' +
+      '<strong>Evaluated Test Cases:</strong> ' + escapeHtml(evaluated) +
+      ' &nbsp; | &nbsp; <strong>Pass rate:</strong> ' + passRate + '%' +
+      '</td></tr></tbody></table>',
+    '<h2>Acceptance criteria validation</h2>',
+    '<table><tbody><tr><th>Assessment</th><th>Result</th></tr>' +
+      '<tr><td>Evaluated Test Cases</td><td>' + escapeHtml(evaluated) + '</td></tr>' +
+      '<tr><td>Passed</td><td style="background-color:#e3fcef;"><strong>' + escapeHtml(counts.passed ?? 0) + '</strong></td></tr>' +
+      '<tr><td>Failed / Errors</td><td style="background-color:#ffebe6;"><strong>' +
+        escapeHtml(Number(counts.failed ?? 0) + Number(counts.errors ?? 0)) + '</strong></td></tr>' +
+      '<tr><td>Missing / Stale</td><td style="background-color:#fff0b3;"><strong>' +
+        escapeHtml(Number(counts.missing ?? 0) + Number(counts.stale ?? 0)) + '</strong></td></tr>' +
+      '</tbody></table>',
     '<h2>What needs attention?</h2>',
-    driversHtml,
-    '<p><strong>Freshness threshold:</strong> ' + escapeHtml(snapshot.freshnessThresholdDays) +
-      ' days. <strong>Source evidence generated:</strong> ' +
-      escapeHtml(snapshot.sourceGeneratedAt || '—') + '.</p>',
+    readinessDrivers.length ? attentionHtml : '<p><strong>No outstanding count-based attention items were recorded.</strong></p>',
+    '<p><strong>Assessment source timestamp:</strong> ' + escapeHtml(snapshot.sourceGeneratedAt || '—') + '</p>',
     '<h2>Latest eligible workflow</h2>',
     '<table><tbody>' +
       '<tr><th>Workflow</th><td>' + escapeHtml(workflow?.workflowName || workflow?.workflowType || 'Not available') + '</td></tr>' +
-      '<tr><th>Status</th><td><strong>' + escapeHtml(workflow?.workflowStatus || 'Unknown') + '</strong></td></tr>' +
+      '<tr><th>Status</th><td style="background-color:' + workflowStatusColor + ';"><strong>' + workflowStatus + '</strong></td></tr>' +
       '<tr><th>Started</th><td>' + escapeHtml(workflow?.startedAt || '—') + '</td></tr>' +
       '<tr><th>Finished</th><td>' + escapeHtml(workflow?.finishedAt || '—') + '</td></tr>' +
-      '<tr><th>Branch</th><td>' + escapeHtml(workflow?.branch || '—') + '</td></tr>' +
-      '<tr><th>Commit</th><td><code>' + escapeHtml(workflow?.commitSha || '—') + '</code></td></tr>' +
+      '<tr><th>Branch / commit</th><td>' + escapeHtml(workflow?.branch || '—') + ' / <code>' +
+        escapeHtml(workflow?.commitSha || '—') + '</code></td></tr>' +
       '</tbody></table><p>' + workflowLinks + '</p>',
-    '<h2>Test execution evidence</h2>',
-    '<p>Evaluated Test Cases: <strong>' + escapeHtml((snapshot.rows ?? []).length) + '</strong></p>',
+    '<h2>Detailed QA evidence</h2>',
+    '<p>These are the Test Cases included in the captured readiness evaluation. Open Jira and execution links for investigation.</p>',
     '<table><tbody><tr><th>Test Case</th><th>Scenario</th><th>Layer</th><th>Latest result</th><th>Executed</th><th>Linked bugs</th><th>Evidence</th></tr>' +
       (evaluatedRows || '<tr><td colspan="7">No evaluated Test Case evidence was captured.</td></tr>') +
       '</tbody></table>',
     '<h2>Excepted Test Cases</h2>',
-    '<p>Test Cases outside the evaluated set are shown separately and are not silently mixed into the pass/fail totals.</p>',
+    '<p>These Test Cases are shown separately and are not silently mixed into pass/fail totals.</p>',
     '<table><tbody><tr><th>Test Case</th><th>Scenario</th><th>Layer</th><th>Latest result</th><th>Executed</th><th>Linked bugs</th><th>Evidence</th></tr>' +
       (exceptedRows || '<tr><td colspan="7">No excepted Test Case rows were captured.</td></tr>') +
       '</tbody></table>',
@@ -332,7 +362,8 @@ function buildReleaseSnapshotPage(snapshot) {
     '<table><tbody>' + scopeSummary.map(([label, value]) =>
       '<tr><th>' + escapeHtml(label) + '</th><td>' + escapeHtml(value) + '</td></tr>'
     ).join('') + '</tbody></table>',
-    '<p>This page documents a point-in-time Release Snapshot. It does not recalculate Live Readiness. Later Jira changes or test executions do not alter this captured assessment.</p>',
+    '<p><strong>Snapshot ID:</strong> <code>' + escapeHtml(snapshot.id) + '</code></p>',
+    '<p>This page documents an immutable point-in-time Release Snapshot. It does not recalculate Live Readiness. Later Jira changes or test executions do not alter this captured assessment.</p>',
   ].join('');
 }
 async function confluenceRequest(path, method, body) {
