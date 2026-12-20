@@ -289,7 +289,7 @@ function confluencePageUrl(page) {
   const webui = page?._links?.webui;
   if (typeof webui === 'string' && webui.startsWith('https://')) return webui;
   if (typeof webui === 'string' && webui.startsWith('/')) return CONFLUENCE_BASE_URL + webui;
-  return CONFLUENCE_BASE_URL + '/pages/' + encodeURIComponent(page.id);
+  return CONFLUENCE_BASE_URL + '/pages/viewpage.action?pageId=' + encodeURIComponent(page.id);
 }
 
 function boundedString(value, maxLength = 500) {
