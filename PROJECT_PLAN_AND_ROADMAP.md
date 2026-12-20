@@ -412,7 +412,7 @@ The next person continuing this project should:
 2. Inspect the current code and workflow files on \`main\`; documentation is a guide, not a substitute for checking implementation.
 3. Finish the Live Readiness tri-state sorting and layout polish.
 4. Verify an actual scheduled TEST Smoke event.
-5. Complete manual, snapshot-based Confluence publishing with safe permissions and idempotent updates.
+5. Complete and verify manual, snapshot-based Confluence publishing with safe permissions and idempotent updates.
 6. Perform the final public-data/security review and freeze the MVP.
 
 **Definition of done:** the project tells one coherent story from requirements and test design through execution, traceable results, readiness assessment, immutable release evidence and stakeholder communication.
