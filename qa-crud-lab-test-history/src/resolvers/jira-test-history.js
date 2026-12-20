@@ -1,5 +1,5 @@
 import Resolver from '@forge/resolver';
-import api from '@forge/api';
+import api, { route } from '@forge/api';
 import { randomUUID } from 'node:crypto';
 import { kvs, WhereConditions } from '@forge/kvs';
 
@@ -482,8 +482,8 @@ resolver.define('publishReleaseSnapshotToConfluence', async (req) => {
   let page;
   let action;
   if (existing?.pageId) {
-    const current = await confluenceRequest('/wiki/api/v2/pages/' + encodeURIComponent(existing.pageId), 'GET');
-    page = await confluenceRequest('/wiki/api/v2/pages/' + encodeURIComponent(existing.pageId), 'PUT', {
+    const current = await confluenceRequest(route`/wiki/api/v2/pages/${existing.pageId}`, 'GET');
+    page = await confluenceRequest(route`/wiki/api/v2/pages/${existing.pageId}`, 'PUT', {
       id: String(existing.pageId),
       status: 'current',
       title,
@@ -494,7 +494,7 @@ resolver.define('publishReleaseSnapshotToConfluence', async (req) => {
     });
     action = 'updated';
   } else {
-    page = await confluenceRequest('/wiki/api/v2/pages', 'POST', {
+    page = await confluenceRequest(route`/wiki/api/v2/pages`, 'POST', {
       spaceId: CONFLUENCE_SPACE_ID,
       parentId: CONFLUENCE_PARENT_PAGE_ID,
       status: 'current',
