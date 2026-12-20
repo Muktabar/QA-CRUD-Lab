@@ -58,6 +58,9 @@ const subtlePanelStyle = xcss({
   borderRadius: 'radius.medium',
   padding: 'space.200',
 });
+const filterControlStyle = xcss({ width: '180px' });
+const sortControlStyle = xcss({ width: '190px' });
+const pageSizeControlStyle = xcss({ width: '150px' });
 
 function formatDate(value) {
   if (!value) return '—';
@@ -156,13 +159,16 @@ function App() {
       return sortDirection === 'desc' ? -comparison : comparison;
     });
   }, [snapshot, searchText, resultFilter, layerFilter, bugFilter, sortKey, sortDirection]);
-  const pageCount = Math.max(1, Math.ceil(orderedRows.length / Number(pageSize)));
-  const visibleRows = orderedRows.slice(pageIndex * Number(pageSize), (pageIndex + 1) * Number(pageSize));
+  const showAllRows = pageSize === 'ALL';
+  const numericPageSize = showAllRows ? Math.max(orderedRows.length, 1) : Number(pageSize);
+  const pageCount = showAllRows ? 1 : Math.max(1, Math.ceil(orderedRows.length / numericPageSize));
+  const visibleRows = showAllRows ? orderedRows : orderedRows.slice(pageIndex * numericPageSize, (pageIndex + 1) * numericPageSize);
 
   const evidenceRows = useMemo(() => visibleRows.map((row) => ({
     key: row.key,
     cells: [
       { key: 'test', content: <Stack space="space.050"><Link href={'https://muktabar79.atlassian.net/browse/' + row.key} openNewTab>{row.testId || row.key}</Link><Text>{row.summary}</Text></Stack> },
+      { key: 'stories', content: (row.stories ?? []).length ? <Stack space="space.050">{row.stories.map((story) => <Stack key={story.key} space="space.050"><Link href={story.url || ('https://muktabar79.atlassian.net/browse/' + story.key)} openNewTab>{story.key}</Link><Text>{story.summary}</Text></Stack>)}</Stack> : <Text>—</Text> },
       { key: 'layer', content: <Text>{row.layer || '—'}</Text> },
       { key: 'result', content: <Lozenge appearance={resultAppearance(row)}>{resultLabel(row)}</Lozenge> },
       { key: 'executed', content: <Text>{formatDate(row.executedAt)}</Text> },
@@ -174,6 +180,7 @@ function App() {
     key: row.key,
     cells: [
       { key: 'test', content: <Stack space="space.050"><Link href={'https://muktabar79.atlassian.net/browse/' + row.key} openNewTab>{row.testId || row.key}</Link><Text>{row.summary}</Text></Stack> },
+      { key: 'stories', content: (row.stories ?? []).length ? <Stack space="space.050">{row.stories.map((story) => <Stack key={story.key} space="space.050"><Link href={story.url || ('https://muktabar79.atlassian.net/browse/' + story.key)} openNewTab>{story.key}</Link><Text>{story.summary}</Text></Stack>)}</Stack> : <Text>—</Text> },
       { key: 'layer', content: <Text>{row.layer || '—'}</Text> },
       { key: 'result', content: <Lozenge appearance={resultAppearance(row)}>{resultLabel(row)}</Lozenge> },
       { key: 'executed', content: <Text>{formatDate(row.executedAt)}</Text> },
@@ -294,7 +301,7 @@ function App() {
           <Box xcss={xcss({ width: '48%' })}>
             <Textfield value={searchText} onChange={(value) => { setSearchText(value); setPageIndex(0); }} placeholder="Search test ID, summary or bug…" />
           </Box>
-          <Select
+          <Box xcss={filterControlStyle}><Select
             value={resultFilter}
             onChange={(option) => { setResultFilter(option.value); setPageIndex(0); }}
             options={[
@@ -304,8 +311,8 @@ function App() {
               { label: 'Errors / stale', value: 'ERRORS' },
               { label: 'Not executed', value: 'NOT EXECUTED' },
             ]}
-          />
-          <Select
+          /></Box>
+          <Box xcss={filterControlStyle}><Select
             value={layerFilter}
             onChange={(option) => { setLayerFilter(option.value); setPageIndex(0); }}
             options={[
@@ -314,8 +321,8 @@ function App() {
               { label: 'BE', value: 'BE' },
               { label: 'DB', value: 'DB' },
             ]}
-          />
-          <Select
+          /></Box>
+          <Box xcss={filterControlStyle}><Select
             value={bugFilter}
             onChange={(option) => { setBugFilter(option.value); setPageIndex(0); }}
             options={[
@@ -323,11 +330,11 @@ function App() {
               { label: 'With linked bugs', value: 'WITH_BUGS' },
               { label: 'Without linked bugs', value: 'WITHOUT_BUGS' },
             ]}
-          />
+          /></Box>
         </Inline>
         <Inline space="space.100" alignBlock="center" shouldWrap>
           <Text>Sort by</Text>
-          <Select
+          <Box xcss={sortControlStyle}><Select
             value={sortKey}
             onChange={(option) => { setSortKey(option.value); setPageIndex(0); }}
             options={[
@@ -337,7 +344,7 @@ function App() {
               { label: 'Result', value: 'result' },
               { label: 'Execution date', value: 'executed' },
             ]}
-          />
+          /></Box>
           <Button appearance="subtle" onClick={() => { setSortDirection(sortDirection === 'asc' ? 'desc' : 'asc'); setPageIndex(0); }}>
             {sortDirection === 'asc' ? 'Ascending ↑' : 'Descending ↓'}
           </Button>
@@ -345,10 +352,11 @@ function App() {
             Clear filters
           </Button>
         </Inline>
-        <Text color="color.text.subtle">{orderedRows.length} matching test cases · Showing {orderedRows.length ? pageIndex * Number(pageSize) + 1 : 0}–{Math.min((pageIndex + 1) * Number(pageSize), orderedRows.length)}</Text>
+        <Text color="color.text.subtle">{orderedRows.length} matching test cases · Showing {orderedRows.length ? (showAllRows ? 1 : pageIndex * numericPageSize + 1) : 0}–{showAllRows ? orderedRows.length : Math.min((pageIndex + 1) * numericPageSize, orderedRows.length)}</Text>
         <DynamicTable
           head={{ cells: [
             { key: 'test', content: 'Test case' },
+            { key: 'stories', content: 'User story' },
             { key: 'layer', content: 'Layer' },
             { key: 'result', content: 'Latest result' },
             { key: 'executed', content: 'Executed' },
@@ -358,15 +366,16 @@ function App() {
           emptyView={<Text>No test cases match the current search and filters.</Text>}
         />
         <Inline alignBlock="center" spread="space-between">
-          <Select
+          <Box xcss={pageSizeControlStyle}><Select
             value={pageSize}
             onChange={(option) => { setPageSize(option.value); setPageIndex(0); }}
             options={[
               { label: '10 per page', value: '10' },
               { label: '25 per page', value: '25' },
               { label: '50 per page', value: '50' },
+              { label: 'All', value: 'ALL' },
             ]}
-          />
+          /></Box>
           <Inline alignBlock="center" space="space.100">
             <Button appearance="subtle" isDisabled={pageIndex === 0} onClick={() => setPageIndex(Math.max(0, pageIndex - 1))}>Previous</Button>
             <Text>Page {pageIndex + 1} of {pageCount}</Text>
@@ -381,6 +390,7 @@ function App() {
         <DynamicTable
           head={{ cells: [
             { key: 'test', content: 'Test case' },
+            { key: 'stories', content: 'User story' },
             { key: 'layer', content: 'Layer' },
             { key: 'result', content: 'Latest result' },
             { key: 'executed', content: 'Executed' },
