@@ -18,8 +18,8 @@ QA-CRUD-Lab is an Employee Management application and an end-to-end demonstratio
 
 | Resource | What it demonstrates |
 |---|---|
-| [Live Readiness HTML report](https://muktab.github.io/QA-CRUD-Lab/readiness/live-readiness.html) | A published, report-style view of readiness evidence |
-| [Readiness report archive](https://muktab.github.io/QA-CRUD-Lab/readiness/history/) | Historical published readiness reports |
+| [Live Readiness HTML report](https://muktabar.github.io/QA-CRUD-Lab/readiness/live-readiness.html) | A published, report-style view of readiness evidence |
+| [Readiness report archive](https://muktabar.github.io/QA-CRUD-Lab/readiness/history/) | Historical published readiness reports |
 | [Playwright report publication workflow](https://github.com/Muktabar/QA-CRUD-Lab/actions/workflows/publish-playwright-pages.yml) | Publication runs and per-run report evidence |
 | [Requirements](docs/requirements/) | Application requirements and traceability baseline |
 | [Test case specifications](docs/test-cases/) | Designed coverage by test layer |
@@ -43,41 +43,78 @@ QA-CRUD-Lab is an Employee Management application and an end-to-end demonstratio
 
 ## Architecture
 
-The project separates responsibilities so that each system has one clear role:
+The project separates application runtime, test execution and QA reporting so that each system has one clear responsibility:
 
-- **Jira Cloud** — test management, Test Case metadata, latest results and approved manual triggers.
+- **Jira Cloud** — requirements traceability, Test Case metadata, latest automation results and approved manual triggers.
 - **GitHub Actions** — CI orchestration, environment setup, suite execution and report publication.
-- **Playwright** — test execution and assertions across browser, API and database layers.
-- **Jira reporter** — maps JUnit results to Jira Test Cases and updates their latest automation fields.
+- **Playwright** — UI, REST API, database and end-to-end test execution.
+- **Jira result reporter** — maps JUnit results to Jira Test Cases and updates their latest automation fields.
 - **Atlassian Forge** — authenticated ingestion, historical execution storage and Jira reporting UI.
-- **PostgreSQL** — application persistence under test; it is not used as the automation history store.
+- **PostgreSQL** — application persistence under test; it is separate from the automation history store.
+- **Forge KVS** — stores per-test and workflow execution history for the Jira reporting experience.
 
-\`\`\`mermaid
-flowchart TD
-    A[Requirements and Test Design] --> B[Jira Test Cases]
-    B -->|Manual trigger| C[GitHub Actions]
-    C --> D[Playwright]
-    D --> E[Frontend UI]
-    D --> F[Express REST API]
-    D --> G[PostgreSQL]
-    D --> H[JUnit, HTML, screenshots and traces]
-    H --> I[Jira result reporter]
-    I --> B
-    I --> J[Forge authenticated ingestion]
-    J --> K[Forge KVS execution history]
-    K --> L[Test History]
-    K --> M[Workflow Execution Report]
-    M --> N[Live Readiness view]
-    N --> O[Shared readiness model]
-    O --> P[Release Snapshots]
-    O --> Q[Generated HTML report]
-    Q --> R[GitHub Pages archive]
-    P --> S[Confluence release snapshot page]\n    S --> T[Forge visual release dashboard macro]
-\`\`\`
+### End-to-end architecture
+
+The diagram shows both the application being tested and the QA evidence flow from requirements through execution to release reporting.
+
+```mermaid
+flowchart LR
+    subgraph APP["Application under test"]
+        USER["User / Browser"]
+        FE["Vercel<br/>Vite + TypeScript"]
+        API["Render<br/>Node.js + Express REST API"]
+        DB[("PostgreSQL<br/>Application data")]
+        USER --> FE
+        FE -->|HTTPS| API
+        API --> DB
+    end
+
+    subgraph QA["QA automation and reporting"]
+        REQ["Requirements<br/>and test design"]
+        JIRA["Jira Cloud<br/>Test Cases"]
+        GHA["GitHub Actions"]
+        PW["Playwright Test<br/>UI · API · DB · E2E"]
+        RESULTS["JUnit results<br/>and test reports"]
+        REPORTER["Jira result reporter"]
+        FORGE["Forge authenticated<br/>ingestion"]
+        KVS[("Forge KVS<br/>Execution history")]
+        HISTORY["Test History<br/>Workflow Execution Report"]
+        READINESS["Shared Live Readiness<br/>model"]
+        SNAPSHOT["Release Snapshots"]
+        HTML["Generated HTML<br/>readiness report"]
+        PAGES["GitHub Pages"]
+        CONFLUENCE["Confluence<br/>release snapshot page"]
+        MACRO["QA Release Dashboard<br/>Forge macro"]
+
+        REQ --> JIRA
+        JIRA -->|Approved manual trigger| GHA
+        GHA --> PW
+        PW --> RESULTS
+        RESULTS --> REPORTER
+        REPORTER -->|Latest result| JIRA
+        REPORTER --> FORGE
+        FORGE --> KVS
+        KVS --> HISTORY
+        HISTORY --> READINESS
+        READINESS --> SNAPSHOT
+        READINESS --> HTML
+        HTML --> PAGES
+        SNAPSHOT --> CONFLUENCE
+        CONFLUENCE --- MACRO
+    end
+
+    PW -->|Browser tests| FE
+    PW -->|API tests| API
+    PW -->|DB assertions| DB
+```
+
+**Storage boundary:** PostgreSQL stores employee application data. Forge KVS stores QA execution history. They serve different purposes and are not interchangeable.
 
 ### System under test
 
-\`\`\`text
+The deployed application follows this runtime path:
+
+```text
 Browser
   |
   v
@@ -89,10 +126,9 @@ Render REST API (Node.js + Express)
   |
   v
 PostgreSQL database
+```
 
-Playwright validates the browser, API contracts and persisted database state.
-Local development can use PostgreSQL in Docker Compose.
-\`\`\`
+Playwright validates browser behavior, API contracts and persisted database state. Local development can use PostgreSQL in Docker Compose.
 
 ### Technology stack
 
@@ -131,15 +167,15 @@ The test framework is organized by risk and layer, not just by tool.
 
 The current test package documents **89 functional TEST cases** in the Regression suite. TEST Smoke is a focused subset of Regression, not a separate suite to be counted twice.
 
-| Command (run from \`tests/\`) | Target | Scope |
+| Command (run from `tests/`) | Target | Scope |
 |---|---|---|
-| \`npm run test:test-smoke\` | TEST | Four critical checks: one API check and three E2E lifecycle checks |
-| \`npm run test:regression\` | TEST | All functional TEST cases, including TEST Smoke |
-| \`npm test\` | TEST | Alias for Regression |
-| \`npm run test:smoke\` | Production API | Two read-only health checks |
-| \`npm run test:smoke:integration\` | Production API | Narrow read-only JUnit/reporting validation |
-| \`npm run test:infra\` | Local Docker only | Opt-in infrastructure test |
-| \`npm run test:all\` | TEST then local Docker | Regression plus explicitly opted-in local infrastructure test |
+| `npm run test:test-smoke` | TEST | Four critical checks: one API check and three E2E lifecycle checks |
+| `npm run test:regression` | TEST | All functional TEST cases, including TEST Smoke |
+| `npm test` | TEST | Alias for Regression |
+| `npm run test:smoke` | Production API | Two read-only health checks |
+| `npm run test:smoke:integration` | Production API | Narrow read-only JUnit/reporting validation |
+| `npm run test:infra` | Local Docker only | Opt-in infrastructure test |
+| `npm run test:all` | TEST then local Docker | Regression plus explicitly opted-in local infrastructure test |
 
 **Safety boundaries**
 - Functional CRUD tests must target the dedicated TEST environment.
@@ -152,15 +188,15 @@ See [tests/README.md](tests/README.md) for suite tags, exact test IDs, local con
 
 ### Demonstrating failure handling
 
-The test package currently retains an intentionally failing UI assertion (\`FE-UI-001\`) as a reporting demonstration. It exercises the failure path: JUnit output, Jira latest-result updates, Forge history and failure evidence. It is a deliberate portfolio fixture, not a claim that the application defect is unresolved. Consequently, a Regression run can contain a failed test by design; reviewers should inspect the test result and evidence rather than treating a red workflow as proof that reporting failed.
+The test package currently retains an intentionally failing UI assertion (`FE-UI-001`) as a reporting demonstration. It exercises the failure path: JUnit output, Jira latest-result updates, Forge history and failure evidence. It is a deliberate portfolio fixture, not a claim that the application defect is unresolved. Consequently, a Regression run can contain a failed test by design; reviewers should inspect the test result and evidence rather than treating a red workflow as proof that reporting failed.
 
 ## CI/CD and execution workflows
 
-GitHub Actions workflows live in [\`.github/workflows/\`](.github/workflows/).
+GitHub Actions workflows live in [`.github/workflows/`](.github/workflows/).
 
 | Workflow | Trigger | Purpose |
 |---|---|---|
-| PR Validation | Pull request to \`main\` | TypeScript validation and trusted same-repository TEST Smoke |
+| PR Validation | Pull request to `main` | TypeScript validation and trusted same-repository TEST Smoke |
 | Jira Single Test Case | Jira Automation dispatch | Execute one allowlisted Test Case |
 | TEST Smoke | Manual, Jira suite trigger or nightly schedule | Critical functional TEST checks |
 | TEST Regression | Manual or Jira suite trigger | Full functional TEST suite |
@@ -175,7 +211,7 @@ Nightly TEST Smoke is enabled through a repository configuration file and can be
 - Disable nightly TEST Smoke.
 - Update the cron schedule.
 
-GitHub Actions cron expressions use **UTC**. The scheduled workflow checks the enabled flag before starting tests; manual TEST Smoke runs remain available even when the nightly schedule is disabled. The current schedule is maintained in \`.github/workflows/manual-test-smoke.yml\`, and the enabled state in \`.github/nightly-test-smoke.json\`.
+GitHub Actions cron expressions use **UTC**. The scheduled workflow checks the enabled flag before starting tests; manual TEST Smoke runs remain available even when the nightly schedule is disabled. The current schedule is maintained in `.github/workflows/manual-test-smoke.yml`, and the enabled state in `.github/nightly-test-smoke.json`.
 
 The scheduled workflow uses the same TEST environment, Playwright suite, Jira/Forge reporting and evidence upload path as a manual TEST Smoke run. GitHub may delay scheduled events; a manual dispatch validates the test workflow but does not validate the scheduler itself.
 
@@ -231,9 +267,9 @@ The dashboard's visual-polish and evidence-interaction improvements have been me
 
 The readiness HTML report is generated from the same readiness model used by the Forge view. This keeps the core calculations shared while allowing a browser-friendly report to be published independently.
 
-- [Latest readiness HTML report](https://muktab.github.io/QA-CRUD-Lab/readiness/live-readiness.html)
-- [Readiness report history](https://muktab.github.io/QA-CRUD-Lab/readiness/history/)
-- [Playwright report archive](https://muktab.github.io/QA-CRUD-Lab/reports/)
+- [Latest readiness HTML report](https://muktabar.github.io/QA-CRUD-Lab/readiness/live-readiness.html)
+- [Readiness report history](https://muktabar.github.io/QA-CRUD-Lab/readiness/history/)
+- [Playwright report archive](https://muktabar.github.io/QA-CRUD-Lab/reports/)
 
 Playwright reports are published from supported main-branch TEST Smoke, TEST Regression and Single Test workflow runs. The separate GitHub Actions artifact remains useful for raw downloadable output and failure attachments; artifacts have finite retention, while the Pages archive provides stable browser links.
 
@@ -258,16 +294,16 @@ Prerequisites:
 
 From the repository root:
 
-\`\`\`bash
+```bash
 cd tests
 npm ci
-\`\`\`
+```
 
-Create an uncommitted \`.env\` file based on [\`tests/.env.example\`](tests/.env.example), using TEST-only values. The test package README explains the required variables and safety checks.
+Create an uncommitted `.env` file based on [`tests/.env.example`](tests/.env.example), using TEST-only values. The test package README explains the required variables and safety checks.
 
 Examples:
 
-\`\`\`bash
+```bash
 # Critical functional checks against TEST
 npm run test:test-smoke
 
@@ -279,28 +315,28 @@ npm run test:smoke
 
 # Local Docker infrastructure test (can restart the local DB container)
 npm run test:infra
-\`\`\`
+```
 
-Never place credentials in source code or commit \`.env\` files.
+Never place credentials in source code or commit `.env` files.
 
 ## Repository navigation
 
 | Path | Responsibility |
 |---|---|
-| \`frontend/\` | Vite + TypeScript application |
-| \`backend/\` | Express REST API |
-| \`docs/requirements/\` | Versioned application requirements |
-| \`docs/test-cases/\` | Test case specifications |
-| \`tests/api/\` | API automation |
-| \`tests/database/\` | Database persistence tests |
-| \`tests/ui/\` | Browser/UI tests |
-| \`tests/e2e/\` | End-to-end user journeys |
-| \`tests/scripts/jira-test-mapping.json\` | Stable Test ID to Jira issue mapping |
-| \`tests/scripts/report-junit-to-jira.mjs\` | JUnit parsing and Jira/Forge reporting |
-| \`.github/workflows/\` | CI, execution, configuration and publication workflows |
-| \`qa-crud-lab-test-history/\` | Atlassian Forge app |
-| \`docs/architecture/Confluence_Release_Snapshot_Publishing.md\` | Snapshot-based Confluence publishing design and operation |
-| \`PROJECT_PLAN_AND_ROADMAP.md\` | Project decisions, history and next milestones |
+| `frontend/` | Vite + TypeScript application |
+| `backend/` | Express REST API |
+| `docs/requirements/` | Versioned application requirements |
+| `docs/test-cases/` | Test case specifications |
+| `tests/api/` | API automation |
+| `tests/database/` | Database persistence tests |
+| `tests/ui/` | Browser/UI tests |
+| `tests/e2e/` | End-to-end user journeys |
+| `tests/scripts/jira-test-mapping.json` | Stable Test ID to Jira issue mapping |
+| `tests/scripts/report-junit-to-jira.mjs` | JUnit parsing and Jira/Forge reporting |
+| `.github/workflows/` | CI, execution, configuration and publication workflows |
+| `qa-crud-lab-test-history/` | Atlassian Forge app |
+| `docs/architecture/Confluence_Release_Snapshot_Publishing.md` | Snapshot-based Confluence publishing design and operation |
+| `PROJECT_PLAN_AND_ROADMAP.md` | Project decisions, history and next milestones |
 
 ## Current status and next milestone
 
