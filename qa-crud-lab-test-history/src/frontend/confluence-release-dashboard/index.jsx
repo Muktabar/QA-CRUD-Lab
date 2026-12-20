@@ -3,7 +3,6 @@ import { invoke } from '@forge/bridge';
 import ForgeReconciler, {
   Box,
   Button,
-  DonutChart,
   DynamicTable,
   Heading,
   Inline,
@@ -18,7 +17,26 @@ import ForgeReconciler, {
   xcss,
 } from '@forge/react';
 
-const cardStyle = xcss({
+const panelStyle = xcss({
+  backgroundColor: 'elevation.surface.raised',
+  borderColor: 'color.border',
+  borderWidth: 'border.width',
+  borderStyle: 'solid',
+  borderRadius: 'radius.large',
+  padding: 'space.300',
+  width: '100%',
+});
+const decisionStyle = xcss({
+  backgroundColor: 'elevation.surface.raised',
+  borderColor: 'color.border',
+  borderWidth: 'border.width',
+  borderStyle: 'solid',
+  borderRadius: 'radius.large',
+  padding: 'space.300',
+  width: '48%',
+  minHeight: '180px',
+});
+const metricStyle = xcss({
   backgroundColor: 'elevation.surface.raised',
   borderColor: 'color.border',
   borderWidth: 'border.width',
@@ -28,17 +46,13 @@ const cardStyle = xcss({
   width: '32%',
   minHeight: '104px',
 });
-const heroStyle = xcss({
-  backgroundColor: 'elevation.surface.raised',
-  borderColor: 'color.border',
-  borderWidth: 'border.width',
-  borderStyle: 'solid',
-  borderRadius: 'radius.medium',
-  padding: 'space.300',
-  width: '100%',
-});
 const attentionStyle = xcss({
   backgroundColor: 'color.background.warning',
+  borderRadius: 'radius.medium',
+  padding: 'space.200',
+});
+const subtlePanelStyle = xcss({
+  backgroundColor: 'elevation.surface.sunken',
   borderRadius: 'radius.medium',
   padding: 'space.200',
 });
@@ -55,6 +69,10 @@ function resultAppearance(row) {
   if (result === 'FAILED' || result === 'ERROR') return 'removed';
   if (result === 'STALE') return 'warning';
   return 'default';
+}
+
+function resultLabel(row) {
+  return row.stale && row.status !== 'NOT EXECUTED' ? 'STALE · ' + row.status : row.status;
 }
 
 function App() {
@@ -83,41 +101,55 @@ function App() {
   const counts = snapshot?.counts ?? {};
   const total = Number(counts.total ?? 0);
   const passed = Number(counts.passed ?? 0);
-  const passRate = total ? Math.round((passed / total) * 100) : 0;
+  const failed = Number(counts.failed ?? 0);
+  const errors = Number(counts.errors ?? 0);
+  const missing = Number(counts.missing ?? 0);
+  const stale = Number(counts.stale ?? 0);
+  const openBugs = Number(counts.openBugLinks ?? 0);
+  const passRate = total ? (passed / total) * 100 : 0;
   const readiness = snapshot?.readiness === 'READY' ? 'READY' : 'NOT READY';
   const metrics = [
-    { label: 'Passed', value: counts.passed ?? 0, appearance: 'success' },
-    { label: 'Failed', value: counts.failed ?? 0, appearance: 'removed' },
-    { label: 'Errors', value: counts.errors ?? 0, appearance: 'removed' },
-    { label: 'Missing', value: counts.missing ?? 0, appearance: 'warning' },
-    { label: 'Stale', value: counts.stale ?? 0, appearance: 'warning' },
-    { label: 'Open bugs', value: counts.openBugLinks ?? 0, appearance: 'information' },
+    { label: 'Passed', value: counts.passed ?? 0, appearance: 'success', note: 'Evaluated test cases' },
+    { label: 'Failed', value: counts.failed ?? 0, appearance: 'removed', note: 'Require investigation' },
+    { label: 'Errors', value: counts.errors ?? 0, appearance: 'removed', note: 'Execution errors' },
+    { label: 'Missing', value: counts.missing ?? 0, appearance: 'warning', note: 'No usable result' },
+    { label: 'Stale', value: counts.stale ?? 0, appearance: 'warning', note: 'Outside freshness limit' },
+    { label: 'Open bugs', value: counts.openBugLinks ?? 0, appearance: 'information', note: 'Linked open issues' },
   ];
   const attention = [
-    ['Failed tests', counts.failed],
-    ['Execution errors', counts.errors],
-    ['Missing executions', counts.missing],
-    ['Stale executions', counts.stale],
-    ['Open linked bugs', counts.openBugLinks],
+    ['Failed test cases', failed],
+    ['Execution errors', errors],
+    ['Missing executions', missing],
+    ['Stale executions', stale],
+    ['Open linked bugs', openBugs],
   ].filter(([, value]) => Number(value) > 0);
 
-  const evidenceRows = useMemo(() => (snapshot?.rows ?? []).map((row) => ({
+  const orderedRows = useMemo(() => {
+    const rank = { FAILED: 0, ERROR: 1, 'NOT EXECUTED': 2, STALE: 3, PASSED: 4 };
+    return [...(snapshot?.rows ?? [])].sort((a, b) => {
+      const aStatus = a.stale && a.status !== 'NOT EXECUTED' ? 'STALE' : a.status;
+      const bStatus = b.stale && b.status !== 'NOT EXECUTED' ? 'STALE' : b.status;
+      return (rank[aStatus] ?? 5) - (rank[bStatus] ?? 5) || String(a.key).localeCompare(String(b.key));
+    });
+  }, [snapshot]);
+
+  const evidenceRows = useMemo(() => orderedRows.map((row) => ({
     key: row.key,
     cells: [
       { key: 'test', content: <Stack space="space.050"><Link href={'https://muktabar79.atlassian.net/browse/' + row.key} openNewTab>{row.testId || row.key}</Link><Text>{row.summary}</Text></Stack> },
       { key: 'layer', content: <Text>{row.layer || '—'}</Text> },
-      { key: 'result', content: <Lozenge appearance={resultAppearance(row)}>{row.stale && row.status !== 'NOT EXECUTED' ? 'STALE · ' + row.status : row.status}</Lozenge> },
+      { key: 'result', content: <Lozenge appearance={resultAppearance(row)}>{resultLabel(row)}</Lozenge> },
       { key: 'executed', content: <Text>{formatDate(row.executedAt)}</Text> },
-      { key: 'bugs', content: <Text>{(row.bugs ?? []).map((bug) => bug.key).filter(Boolean).join(', ') || '—'}</Text> },
+      { key: 'bugs', content: <Inline space="space.050">{(row.bugs ?? []).filter((bug) => bug.key).length ? row.bugs.filter((bug) => bug.key).map((bug) => <Link key={bug.key} href={'https://muktabar79.atlassian.net/browse/' + bug.key} openNewTab>{bug.key}</Link>) : <Text>—</Text>}</Inline> },
     ],
-  })), [snapshot]);
+  })), [orderedRows]);
 
   const exceptedRows = useMemo(() => (snapshot?.exceptionRows ?? []).map((row) => ({
     key: row.key,
     cells: [
       { key: 'test', content: <Stack space="space.050"><Link href={'https://muktabar79.atlassian.net/browse/' + row.key} openNewTab>{row.testId || row.key}</Link><Text>{row.summary}</Text></Stack> },
       { key: 'layer', content: <Text>{row.layer || '—'}</Text> },
-      { key: 'result', content: <Lozenge appearance={resultAppearance(row)}>{row.status}</Lozenge> },
+      { key: 'result', content: <Lozenge appearance={resultAppearance(row)}>{resultLabel(row)}</Lozenge> },
       { key: 'executed', content: <Text>{formatDate(row.executedAt)}</Text> },
     ],
   })), [snapshot]);
@@ -136,52 +168,54 @@ function App() {
         <Button appearance="subtle" onClick={load}>Refresh</Button>
       </Inline>
 
-      <Inline alignBlock="stretch" space="space.200">
-        <Box xcss={heroStyle}>
-          <Stack space="space.100">
+      <Inline alignBlock="stretch" space="space.200" shouldWrap>
+        <Box xcss={decisionStyle}>
+          <Stack space="space.150">
             <Text weight="semibold" color="color.text.subtle">RELEASE DECISION</Text>
             <Heading as="h1">{readiness}</Heading>
             <Lozenge appearance={readiness === 'READY' ? 'success' : 'removed'}>
               {readiness === 'READY' ? 'Release evidence complete' : 'Action required'}
             </Lozenge>
-            <Text>{snapshot.releaseName}</Text>
+            <Heading as="h3">{snapshot.releaseName}</Heading>
             <Text color="color.text.subtle">Snapshot ID: {snapshot.id.slice(-8).toUpperCase()}</Text>
+            <Box xcss={subtlePanelStyle}>
+              <Stack space="space.050">
+                <Text weight="semibold">Decision context</Text>
+                {attention.length ? attention.map(([label, value]) => (
+                  <Inline key={label} alignBlock="center" spread="space-between">
+                    <Text>{label}</Text><Lozenge appearance="removed">{value}</Lozenge>
+                  </Inline>
+                )) : <Text>No count-based attention items were recorded.</Text>}
+              </Stack>
+            </Box>
           </Stack>
         </Box>
-        <Box xcss={heroStyle}>
-          <Stack space="space.100" alignInline="center">
-            <Text weight="semibold" color="color.text.subtle">EXECUTION PASS RATE</Text>
-            <DonutChart
-              data={[
-                { type: 'passed', label: 'Passed', value: passed },
-                { type: 'remaining', label: 'Not passed', value: Math.max(0, total - passed) },
-              ]}
-              colorAccessor="type"
-              labelAccessor="label"
-              valueAccessor="value"
-              colorPalette={[
-                { key: 'passed', value: '#22A06B' },
-                { key: 'remaining', value: '#C9372C' },
-              ]}
-              innerRadius={48}
-              outerRadius={70}
-              width={190}
-            />
-            <Heading as="h2">{passRate}%</Heading>
-            <Text>{passed} passed of {total} evaluated Test Cases</Text>
+        <Box xcss={decisionStyle}>
+          <Stack space="space.200">
+            <Text weight="semibold" color="color.text.subtle">EXECUTION QUALITY</Text>
+            <Inline alignBlock="baseline" spread="space-between">
+              <Heading as="h1">{passRate.toFixed(1)}%</Heading>
+              <Text color="color.text.subtle">{passed} passed / {total} evaluated</Text>
+            </Inline>
+            <ProgressBar value={total ? passed / total : 0} ariaLabel={'Passed ' + passed + ' of ' + total + ' evaluated Test Cases'} appearance="success" />
+            <Inline alignBlock="center" spread="space-between">
+              <Inline alignBlock="center" space="space.050"><Lozenge appearance="success">{passed} passed</Lozenge></Inline>
+              <Inline alignBlock="center" space="space.050"><Lozenge appearance="removed">{failed} failed</Lozenge></Inline>
+            </Inline>
+            <Text color="color.text.subtle">Execution pass rate measures test outcomes; it is not the release-readiness verdict.</Text>
           </Stack>
         </Box>
       </Inline>
 
       <Stack space="space.150">
-        <Heading as="h2">Quality at a glance</Heading>
+        <Heading as="h2">Release quality metrics</Heading>
         <Inline space="space.100" alignBlock="stretch" shouldWrap>
           {metrics.map((metric) => (
-            <Box key={metric.label} xcss={cardStyle}>
+            <Box key={metric.label} xcss={metricStyle}>
               <Stack space="space.100">
-                <Text weight="semibold">{metric.label}</Text>
+                <Text color="color.text.subtle">{metric.label}</Text>
                 <Heading as="h1">{metric.value}</Heading>
-                <Lozenge appearance={metric.appearance}>{metric.label}</Lozenge>
+                <Text color="color.text.subtle">{metric.note}</Text>
               </Stack>
             </Box>
           ))}
@@ -189,45 +223,39 @@ function App() {
       </Stack>
 
       <Stack space="space.100">
-        <Heading as="h2">Acceptance criteria validation</Heading>
-        <Box xcss={heroStyle}>
-          <Stack space="space.100">
-            <Inline alignBlock="center" spread="space-between">
-              <Text weight="semibold">Execution pass rate</Text>
-              <Heading as="h3">{passRate}%</Heading>
-            </Inline>
-            <ProgressBar value={total ? passed / total : 0} ariaLabel={'Passed ' + passed + ' of ' + total + ' evaluated Test Cases'} appearance="success" />
-            <Text color="color.text.subtle">{passed} passed · {counts.failed ?? 0} failed · {counts.errors ?? 0} errors · {counts.missing ?? 0} missing · {counts.stale ?? 0} stale</Text>
-          </Stack>
-        </Box>
-      </Stack>
-
-      <Stack space="space.100">
-        <Heading as="h2">What needs attention?</Heading>
+        <Heading as="h2">Risks and attention items</Heading>
         {attention.length ? (
           <Box xcss={attentionStyle}>
             <Stack space="space.100">
-              {attention.map(([label, value]) => <Inline key={label} alignBlock="center" spread="space-between"><Text weight="semibold">{label}</Text><Lozenge appearance="removed">{value}</Lozenge></Inline>)}
+              {attention.map(([label, value]) => (
+                <Inline key={label} alignBlock="center" spread="space-between">
+                  <Text weight="semibold">{label}</Text><Lozenge appearance="removed">{value}</Lozenge>
+                </Inline>
+              ))}
             </Stack>
           </Box>
         ) : <SectionMessage appearance="success"><Text>No count-based attention items were recorded in this snapshot.</Text></SectionMessage>}
-        <Text color="color.text.subtle">Open bugs are informational; they do not independently change the captured readiness verdict.</Text>
+        <Text color="color.text.subtle">Open bugs are informational in this summary; they do not independently change the captured readiness verdict.</Text>
       </Stack>
 
       <Stack space="space.100">
-        <Heading as="h2">Latest eligible workflow</Heading>
+        <Heading as="h2">CI/CD execution</Heading>
         {snapshot.latestWorkflow ? (
-          <Box xcss={heroStyle}>
+          <Box xcss={panelStyle}>
             <Stack space="space.100">
               <Inline alignBlock="center" spread="space-between">
                 <Text weight="semibold">{snapshot.latestWorkflow.workflowName || snapshot.latestWorkflow.workflowType}</Text>
                 <Lozenge appearance={snapshot.latestWorkflow.workflowStatus === 'SUCCESS' ? 'success' : 'removed'}>{snapshot.latestWorkflow.workflowStatus || 'Unknown'}</Lozenge>
               </Inline>
-              <Text>Started: {formatDate(snapshot.latestWorkflow.startedAt)}</Text>
-              <Text>Finished: {formatDate(snapshot.latestWorkflow.finishedAt)}</Text>
-              <Text>Branch: {snapshot.latestWorkflow.branch || '—'}</Text>
-              {snapshot.latestWorkflow.runUrl && <Link href={snapshot.latestWorkflow.runUrl} openNewTab>Open GitHub Actions run</Link>}
-              {snapshot.latestWorkflow.reportUrl && <Link href={snapshot.latestWorkflow.reportUrl} openNewTab>Open Playwright HTML report</Link>}
+              <Inline space="space.300" shouldWrap>
+                <Text>Started: {formatDate(snapshot.latestWorkflow.startedAt)}</Text>
+                <Text>Finished: {formatDate(snapshot.latestWorkflow.finishedAt)}</Text>
+                <Text>Branch: {snapshot.latestWorkflow.branch || '—'}</Text>
+              </Inline>
+              <Inline space="space.200" shouldWrap>
+                {snapshot.latestWorkflow.runUrl && <Link href={snapshot.latestWorkflow.runUrl} openNewTab>Open GitHub Actions run</Link>}
+                {snapshot.latestWorkflow.reportUrl && <Link href={snapshot.latestWorkflow.reportUrl} openNewTab>Open Playwright HTML report</Link>}
+              </Inline>
             </Stack>
           </Box>
         ) : <Text>No eligible workflow was captured.</Text>}
@@ -235,9 +263,10 @@ function App() {
 
       <Stack space="space.100">
         <Heading as="h2">Detailed QA evidence</Heading>
+        <Text color="color.text.subtle">Highest-attention results appear first. Select a Jira test case or linked bug to investigate.</Text>
         <DynamicTable
           head={{ cells: [
-            { key: 'test', content: 'Test Case' },
+            { key: 'test', content: 'Test case' },
             { key: 'layer', content: 'Layer' },
             { key: 'result', content: 'Latest result' },
             { key: 'executed', content: 'Executed' },
@@ -249,11 +278,11 @@ function App() {
       </Stack>
 
       <Stack space="space.100">
-        <Heading as="h2">Excepted Test Cases</Heading>
-        <Text>These cases are shown separately and are not included in the pass/fail denominator.</Text>
+        <Heading as="h2">Excluded and excepted tests</Heading>
+        <Text color="color.text.subtle">These cases are shown separately and are not included in the pass/fail denominator.</Text>
         <DynamicTable
           head={{ cells: [
-            { key: 'test', content: 'Test Case' },
+            { key: 'test', content: 'Test case' },
             { key: 'layer', content: 'Layer' },
             { key: 'result', content: 'Latest result' },
             { key: 'executed', content: 'Executed' },
@@ -264,21 +293,38 @@ function App() {
       </Stack>
 
       <Stack space="space.100">
-        <Heading as="h2">Approved exceptions and scope</Heading>
-        {(snapshot.exceptions ?? []).map((item) => (
-          <Box key={item.issueKey} xcss={cardStyle}>
+        <Heading as="h2">Release scope and approved exceptions</Heading>
+        {(snapshot.exceptions ?? []).length ? (snapshot.exceptions ?? []).map((item) => (
+          <Box key={item.issueKey} xcss={panelStyle}>
             <Stack space="space.050">
               <Link href={'https://muktabar79.atlassian.net/browse/' + item.issueKey} openNewTab>{item.issueKey}</Link>
               <Text>{item.reason}</Text>
               <Text color="color.text.subtle">Added {formatDate(item.createdAt)}</Text>
             </Stack>
           </Box>
-        ))}
-        <Text>{snapshot.originalInScopeCount} original in scope · {snapshot.excludedCount} excluded · {snapshot.supersededCount} superseded · {snapshot.freshnessThresholdDays}-day freshness threshold</Text>
+        )) : <Text>No approved exceptions were captured.</Text>}
+        <Box xcss={subtlePanelStyle}>
+          <Inline alignBlock="center" shouldWrap space="space.300">
+            <Text>{snapshot.originalInScopeCount} original in scope</Text>
+            <Text>{snapshot.excludedCount} excluded</Text>
+            <Text>{snapshot.supersededCount} superseded</Text>
+            <Text>{snapshot.freshnessThresholdDays}-day freshness threshold</Text>
+          </Inline>
+        </Box>
       </Stack>
 
-      <Text color="color.text.subtle">Immutable point-in-time assessment. This dashboard does not recalculate readiness; later Jira changes or test executions do not alter this snapshot.</Text>
-      <Text color="color.text.subtle">Published {formatDate(data.publication?.publishedAt)} · Confluence page version {data.publication?.pageVersion ?? '—'}</Text>
+      <Box xcss={subtlePanelStyle}>
+        <Stack space="space.050">
+          <Text weight="semibold">Snapshot metadata</Text>
+          <Inline alignBlock="center" shouldWrap space="space.300">
+            <Text>Snapshot: {snapshot.id.slice(-8).toUpperCase()}</Text>
+            <Text>Captured: {formatDate(snapshot.createdAt)}</Text>
+            <Text>Published: {formatDate(data.publication?.publishedAt)}</Text>
+            <Text>Page version: {data.publication?.pageVersion ?? '—'}</Text>
+          </Inline>
+          <Text color="color.text.subtle">Immutable point-in-time assessment. This dashboard does not recalculate readiness; later Jira changes or test executions do not alter this snapshot.</Text>
+        </Stack>
+      </Box>
     </Stack>
   );
 }
