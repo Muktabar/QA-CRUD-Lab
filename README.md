@@ -167,15 +167,15 @@ The test framework is organized by risk and layer, not just by tool.
 
 The current test package documents **89 functional TEST cases** in the Regression suite. TEST Smoke is a focused subset of Regression, not a separate suite to be counted twice.
 
-| Command (run from \`tests/\`) | Target | Scope |
+| Command (run from `tests/`) | Target | Scope |
 |---|---|---|
-| \`npm run test:test-smoke\` | TEST | Four critical checks: one API check and three E2E lifecycle checks |
-| \`npm run test:regression\` | TEST | All functional TEST cases, including TEST Smoke |
-| \`npm test\` | TEST | Alias for Regression |
-| \`npm run test:smoke\` | Production API | Two read-only health checks |
-| \`npm run test:smoke:integration\` | Production API | Narrow read-only JUnit/reporting validation |
-| \`npm run test:infra\` | Local Docker only | Opt-in infrastructure test |
-| \`npm run test:all\` | TEST then local Docker | Regression plus explicitly opted-in local infrastructure test |
+| `npm run test:test-smoke` | TEST | Four critical checks: one API check and three E2E lifecycle checks |
+| `npm run test:regression` | TEST | All functional TEST cases, including TEST Smoke |
+| `npm test` | TEST | Alias for Regression |
+| `npm run test:smoke` | Production API | Two read-only health checks |
+| `npm run test:smoke:integration` | Production API | Narrow read-only JUnit/reporting validation |
+| `npm run test:infra` | Local Docker only | Opt-in infrastructure test |
+| `npm run test:all` | TEST then local Docker | Regression plus explicitly opted-in local infrastructure test |
 
 **Safety boundaries**
 - Functional CRUD tests must target the dedicated TEST environment.
@@ -188,15 +188,15 @@ See [tests/README.md](tests/README.md) for suite tags, exact test IDs, local con
 
 ### Demonstrating failure handling
 
-The test package currently retains an intentionally failing UI assertion (\`FE-UI-001\`) as a reporting demonstration. It exercises the failure path: JUnit output, Jira latest-result updates, Forge history and failure evidence. It is a deliberate portfolio fixture, not a claim that the application defect is unresolved. Consequently, a Regression run can contain a failed test by design; reviewers should inspect the test result and evidence rather than treating a red workflow as proof that reporting failed.
+The test package currently retains an intentionally failing UI assertion (`FE-UI-001`) as a reporting demonstration. It exercises the failure path: JUnit output, Jira latest-result updates, Forge history and failure evidence. It is a deliberate portfolio fixture, not a claim that the application defect is unresolved. Consequently, a Regression run can contain a failed test by design; reviewers should inspect the test result and evidence rather than treating a red workflow as proof that reporting failed.
 
 ## CI/CD and execution workflows
 
-GitHub Actions workflows live in [\`.github/workflows/\`](.github/workflows/).
+GitHub Actions workflows live in [`.github/workflows/`](.github/workflows/).
 
 | Workflow | Trigger | Purpose |
 |---|---|---|
-| PR Validation | Pull request to \`main\` | TypeScript validation and trusted same-repository TEST Smoke |
+| PR Validation | Pull request to `main` | TypeScript validation and trusted same-repository TEST Smoke |
 | Jira Single Test Case | Jira Automation dispatch | Execute one allowlisted Test Case |
 | TEST Smoke | Manual, Jira suite trigger or nightly schedule | Critical functional TEST checks |
 | TEST Regression | Manual or Jira suite trigger | Full functional TEST suite |
@@ -211,7 +211,7 @@ Nightly TEST Smoke is enabled through a repository configuration file and can be
 - Disable nightly TEST Smoke.
 - Update the cron schedule.
 
-GitHub Actions cron expressions use **UTC**. The scheduled workflow checks the enabled flag before starting tests; manual TEST Smoke runs remain available even when the nightly schedule is disabled. The current schedule is maintained in \`.github/workflows/manual-test-smoke.yml\`, and the enabled state in \`.github/nightly-test-smoke.json\`.
+GitHub Actions cron expressions use **UTC**. The scheduled workflow checks the enabled flag before starting tests; manual TEST Smoke runs remain available even when the nightly schedule is disabled. The current schedule is maintained in `.github/workflows/manual-test-smoke.yml`, and the enabled state in `.github/nightly-test-smoke.json`.
 
 The scheduled workflow uses the same TEST environment, Playwright suite, Jira/Forge reporting and evidence upload path as a manual TEST Smoke run. GitHub may delay scheduled events; a manual dispatch validates the test workflow but does not validate the scheduler itself.
 
@@ -294,16 +294,16 @@ Prerequisites:
 
 From the repository root:
 
-\`\`\`bash
+```bash
 cd tests
 npm ci
-\`\`\`
+```
 
-Create an uncommitted \`.env\` file based on [\`tests/.env.example\`](tests/.env.example), using TEST-only values. The test package README explains the required variables and safety checks.
+Create an uncommitted `.env` file based on [`tests/.env.example`](tests/.env.example), using TEST-only values. The test package README explains the required variables and safety checks.
 
 Examples:
 
-\`\`\`bash
+```bash
 # Critical functional checks against TEST
 npm run test:test-smoke
 
@@ -315,28 +315,28 @@ npm run test:smoke
 
 # Local Docker infrastructure test (can restart the local DB container)
 npm run test:infra
-\`\`\`
+```
 
-Never place credentials in source code or commit \`.env\` files.
+Never place credentials in source code or commit `.env` files.
 
 ## Repository navigation
 
 | Path | Responsibility |
 |---|---|
-| \`frontend/\` | Vite + TypeScript application |
-| \`backend/\` | Express REST API |
-| \`docs/requirements/\` | Versioned application requirements |
-| \`docs/test-cases/\` | Test case specifications |
-| \`tests/api/\` | API automation |
-| \`tests/database/\` | Database persistence tests |
-| \`tests/ui/\` | Browser/UI tests |
-| \`tests/e2e/\` | End-to-end user journeys |
-| \`tests/scripts/jira-test-mapping.json\` | Stable Test ID to Jira issue mapping |
-| \`tests/scripts/report-junit-to-jira.mjs\` | JUnit parsing and Jira/Forge reporting |
-| \`.github/workflows/\` | CI, execution, configuration and publication workflows |
-| \`qa-crud-lab-test-history/\` | Atlassian Forge app |
-| \`docs/architecture/Confluence_Release_Snapshot_Publishing.md\` | Snapshot-based Confluence publishing design and operation |
-| \`PROJECT_PLAN_AND_ROADMAP.md\` | Project decisions, history and next milestones |
+| `frontend/` | Vite + TypeScript application |
+| `backend/` | Express REST API |
+| `docs/requirements/` | Versioned application requirements |
+| `docs/test-cases/` | Test case specifications |
+| `tests/api/` | API automation |
+| `tests/database/` | Database persistence tests |
+| `tests/ui/` | Browser/UI tests |
+| `tests/e2e/` | End-to-end user journeys |
+| `tests/scripts/jira-test-mapping.json` | Stable Test ID to Jira issue mapping |
+| `tests/scripts/report-junit-to-jira.mjs` | JUnit parsing and Jira/Forge reporting |
+| `.github/workflows/` | CI, execution, configuration and publication workflows |
+| `qa-crud-lab-test-history/` | Atlassian Forge app |
+| `docs/architecture/Confluence_Release_Snapshot_Publishing.md` | Snapshot-based Confluence publishing design and operation |
+| `PROJECT_PLAN_AND_ROADMAP.md` | Project decisions, history and next milestones |
 
 ## Current status and next milestone
 
