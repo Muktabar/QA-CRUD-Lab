@@ -9,9 +9,21 @@ jobs:
     name: Run Smoke After TEST Deployment
     runs-on: ubuntu-latest
 
-    if: github.event.deployment_status.state == 'success'
+    # Only run after a successful deployment explicitly targeting the TEST environment.
+    if: >-
+      github.event.deployment_status.state == 'success' &&
+      github.event.deployment.environment == 'test'
 
     environment: test
+
+    env:
+      BASE_URL: ${{ vars.BASE_URL }}
+      DB_HOST: ${{ secrets.DB_HOST }}
+      DB_PORT: ${{ secrets.DB_PORT }}
+      DB_NAME: ${{ secrets.DB_NAME }}
+      DB_USER: ${{ secrets.DB_USER }}
+      DB_PASSWORD: ${{ secrets.DB_PASSWORD }}
+      DB_SSL: ${{ secrets.DB_SSL }}
 
     steps:
       - name: Checkout repository
