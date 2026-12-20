@@ -26,7 +26,7 @@ modules:
 
   webtrigger:
     - key: test-history-ingest
-      function: history-ingest-function
+      function: history-ingest
       urlFormat: v2
       response:
         type: static
@@ -57,7 +57,7 @@ modules:
       handler: index.run
     - key: resolver
       handler: jira-test-history.handler
-    - key: history-ingest-function
+    - key: history-ingest
       handler: jira-test-history.ingest
 
 resources:
