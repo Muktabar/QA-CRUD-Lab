@@ -4,6 +4,8 @@ import ForgeReconciler, {
   Box,
   Button,
   DynamicTable,
+  Select,
+  Textfield,
   Heading,
   Inline,
   Link,
@@ -81,6 +83,14 @@ function App() {
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const [searchText, setSearchText] = useState('');
+  const [resultFilter, setResultFilter] = useState('ALL');
+  const [layerFilter, setLayerFilter] = useState('ALL');
+  const [bugFilter, setBugFilter] = useState('ALL');
+  const [sortKey, setSortKey] = useState('priority');
+  const [sortDirection, setSortDirection] = useState('asc');
+  const [pageSize, setPageSize] = useState('10');
+  const [pageIndex, setPageIndex] = useState(0);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -126,14 +136,30 @@ function App() {
 
   const orderedRows = useMemo(() => {
     const rank = { FAILED: 0, ERROR: 1, 'NOT EXECUTED': 2, STALE: 3, PASSED: 4 };
-    return [...(snapshot?.rows ?? [])].sort((a, b) => {
-      const aStatus = a.stale && a.status !== 'NOT EXECUTED' ? 'STALE' : a.status;
-      const bStatus = b.stale && b.status !== 'NOT EXECUTED' ? 'STALE' : b.status;
-      return (rank[aStatus] ?? 5) - (rank[bStatus] ?? 5) || String(a.key).localeCompare(String(b.key));
+    const normalized = (row) => row.stale && row.status !== 'NOT EXECUTED' ? 'STALE' : row.status;
+    const filtered = (snapshot?.rows ?? []).filter((row) => {
+      const status = normalized(row);
+      const query = searchText.trim().toLowerCase();
+      const matchesSearch = !query || [row.key, row.testId, row.summary, ...(row.bugs ?? []).map((bug) => bug.key)].some((value) => String(value ?? '').toLowerCase().includes(query));
+      const matchesResult = resultFilter === 'ALL' || (resultFilter === 'ERRORS' ? ['ERROR', 'STALE'].includes(status) : status === resultFilter);
+      const matchesLayer = layerFilter === 'ALL' || String(row.layer ?? '').toUpperCase() === layerFilter;
+      const matchesBugs = bugFilter === 'ALL' || (bugFilter === 'WITH_BUGS' ? (row.bugs ?? []).some((bug) => bug.key) : !(row.bugs ?? []).some((bug) => bug.key));
+      return matchesSearch && matchesResult && matchesLayer && matchesBugs;
     });
-  }, [snapshot]);
+    return filtered.sort((a, b) => {
+      let comparison = 0;
+      if (sortKey === 'priority') comparison = (rank[normalized(a)] ?? 5) - (rank[normalized(b)] ?? 5);
+      else if (sortKey === 'test') comparison = String(a.testId || a.key).localeCompare(String(b.testId || b.key));
+      else if (sortKey === 'layer') comparison = String(a.layer || '').localeCompare(String(b.layer || ''));
+      else if (sortKey === 'result') comparison = String(normalized(a)).localeCompare(String(normalized(b)));
+      else if (sortKey === 'executed') comparison = String(a.executedAt || '').localeCompare(String(b.executedAt || ''));
+      return sortDirection === 'desc' ? -comparison : comparison;
+    });
+  }, [snapshot, searchText, resultFilter, layerFilter, bugFilter, sortKey, sortDirection]);
+  const pageCount = Math.max(1, Math.ceil(orderedRows.length / Number(pageSize)));
+  const visibleRows = orderedRows.slice(pageIndex * Number(pageSize), (pageIndex + 1) * Number(pageSize));
 
-  const evidenceRows = useMemo(() => orderedRows.map((row) => ({
+  const evidenceRows = useMemo(() => visibleRows.map((row) => ({
     key: row.key,
     cells: [
       { key: 'test', content: <Stack space="space.050"><Link href={'https://muktabar79.atlassian.net/browse/' + row.key} openNewTab>{row.testId || row.key}</Link><Text>{row.summary}</Text></Stack> },
@@ -142,7 +168,7 @@ function App() {
       { key: 'executed', content: <Text>{formatDate(row.executedAt)}</Text> },
       { key: 'bugs', content: <Inline space="space.050">{(row.bugs ?? []).filter((bug) => bug.key).length ? row.bugs.filter((bug) => bug.key).map((bug) => <Link key={bug.key} href={'https://muktabar79.atlassian.net/browse/' + bug.key} openNewTab>{bug.key}</Link>) : <Text>—</Text>}</Inline> },
     ],
-  })), [orderedRows]);
+  })), [visibleRows]);
 
   const exceptedRows = useMemo(() => (snapshot?.exceptionRows ?? []).map((row) => ({
     key: row.key,
@@ -263,7 +289,63 @@ function App() {
 
       <Stack space="space.100">
         <Heading as="h2">Detailed QA evidence</Heading>
-        <Text color="color.text.subtle">Highest-attention results appear first. Select a Jira test case or linked bug to investigate.</Text>
+        <Text color="color.text.subtle">Search, filter and sort the captured evidence. Select a Jira test case or linked bug to investigate.</Text>
+        <Inline space="space.100" alignBlock="center" shouldWrap>
+          <Box xcss={xcss({ width: '48%' })}>
+            <Textfield value={searchText} onChange={(value) => { setSearchText(value); setPageIndex(0); }} placeholder="Search test ID, summary or bug…" />
+          </Box>
+          <Select
+            value={resultFilter}
+            onChange={(option) => { setResultFilter(option.value); setPageIndex(0); }}
+            options={[
+              { label: 'All results', value: 'ALL' },
+              { label: 'Passed', value: 'PASSED' },
+              { label: 'Failed', value: 'FAILED' },
+              { label: 'Errors / stale', value: 'ERRORS' },
+              { label: 'Not executed', value: 'NOT EXECUTED' },
+            ]}
+          />
+          <Select
+            value={layerFilter}
+            onChange={(option) => { setLayerFilter(option.value); setPageIndex(0); }}
+            options={[
+              { label: 'All layers', value: 'ALL' },
+              { label: 'FE', value: 'FE' },
+              { label: 'BE', value: 'BE' },
+              { label: 'DB', value: 'DB' },
+            ]}
+          />
+          <Select
+            value={bugFilter}
+            onChange={(option) => { setBugFilter(option.value); setPageIndex(0); }}
+            options={[
+              { label: 'All bug links', value: 'ALL' },
+              { label: 'With linked bugs', value: 'WITH_BUGS' },
+              { label: 'Without linked bugs', value: 'WITHOUT_BUGS' },
+            ]}
+          />
+        </Inline>
+        <Inline space="space.100" alignBlock="center" shouldWrap>
+          <Text>Sort by</Text>
+          <Select
+            value={sortKey}
+            onChange={(option) => { setSortKey(option.value); setPageIndex(0); }}
+            options={[
+              { label: 'Attention priority', value: 'priority' },
+              { label: 'Test case', value: 'test' },
+              { label: 'Layer', value: 'layer' },
+              { label: 'Result', value: 'result' },
+              { label: 'Execution date', value: 'executed' },
+            ]}
+          />
+          <Button appearance="subtle" onClick={() => { setSortDirection(sortDirection === 'asc' ? 'desc' : 'asc'); setPageIndex(0); }}>
+            {sortDirection === 'asc' ? 'Ascending ↑' : 'Descending ↓'}
+          </Button>
+          <Button appearance="subtle" onClick={() => { setSearchText(''); setResultFilter('ALL'); setLayerFilter('ALL'); setBugFilter('ALL'); setSortKey('priority'); setSortDirection('asc'); setPageIndex(0); }}>
+            Clear filters
+          </Button>
+        </Inline>
+        <Text color="color.text.subtle">{orderedRows.length} matching test cases · Showing {orderedRows.length ? pageIndex * Number(pageSize) + 1 : 0}–{Math.min((pageIndex + 1) * Number(pageSize), orderedRows.length)}</Text>
         <DynamicTable
           head={{ cells: [
             { key: 'test', content: 'Test case' },
@@ -273,8 +355,24 @@ function App() {
             { key: 'bugs', content: 'Linked bugs' },
           ] }}
           rows={evidenceRows}
-          emptyView={<Text>No evaluated Test Case evidence was captured.</Text>}
+          emptyView={<Text>No test cases match the current search and filters.</Text>}
         />
+        <Inline alignBlock="center" spread="space-between">
+          <Select
+            value={pageSize}
+            onChange={(option) => { setPageSize(option.value); setPageIndex(0); }}
+            options={[
+              { label: '10 per page', value: '10' },
+              { label: '25 per page', value: '25' },
+              { label: '50 per page', value: '50' },
+            ]}
+          />
+          <Inline alignBlock="center" space="space.100">
+            <Button appearance="subtle" isDisabled={pageIndex === 0} onClick={() => setPageIndex(Math.max(0, pageIndex - 1))}>Previous</Button>
+            <Text>Page {pageIndex + 1} of {pageCount}</Text>
+            <Button appearance="subtle" isDisabled={pageIndex + 1 >= pageCount} onClick={() => setPageIndex(Math.min(pageCount - 1, pageIndex + 1))}>Next</Button>
+          </Inline>
+        </Inline>
       </Stack>
 
       <Stack space="space.100">
