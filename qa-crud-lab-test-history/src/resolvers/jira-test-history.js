@@ -194,7 +194,7 @@ function safeHttpsUrl(value) {
 }
 
 function snapshotPublicationKey(snapshotId) {
-  const match = String(snapshotId).match(/^release-snapshot#QACR#\\d{13}#([0-9a-f-]{36})$/i);
+  const match = String(snapshotId).match(/^release-snapshot#QACR#\d{13}#([0-9a-f-]{36})$/i);
   if (!match) throw new Error('Invalid Release Snapshot identifier.');
   return PUBLICATION_PREFIX + match[1].toLowerCase();
 }
