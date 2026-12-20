@@ -18,8 +18,8 @@ QA-CRUD-Lab is an Employee Management application and an end-to-end demonstratio
 
 | Resource | What it demonstrates |
 |---|---|
-| [Live Readiness HTML report](https://muktab.github.io/QA-CRUD-Lab/readiness/live-readiness.html) | A published, report-style view of readiness evidence |
-| [Readiness report archive](https://muktab.github.io/QA-CRUD-Lab/readiness/history/) | Historical published readiness reports |
+| [Live Readiness HTML report](https://muktabar.github.io/QA-CRUD-Lab/readiness/live-readiness.html) | A published, report-style view of readiness evidence |
+| [Readiness report archive](https://muktabar.github.io/QA-CRUD-Lab/readiness/history/) | Historical published readiness reports |
 | [Playwright report publication workflow](https://github.com/Muktabar/QA-CRUD-Lab/actions/workflows/publish-playwright-pages.yml) | Publication runs and per-run report evidence |
 | [Requirements](docs/requirements/) | Application requirements and traceability baseline |
 | [Test case specifications](docs/test-cases/) | Designed coverage by test layer |
@@ -43,39 +43,76 @@ QA-CRUD-Lab is an Employee Management application and an end-to-end demonstratio
 
 ## Architecture
 
-The project separates responsibilities so that each system has one clear role:
+The project separates application runtime, test execution and QA reporting so that each system has one clear responsibility:
 
-- **Jira Cloud** — test management, Test Case metadata, latest results and approved manual triggers.
+- **Jira Cloud** — requirements traceability, Test Case metadata, latest automation results and approved manual triggers.
 - **GitHub Actions** — CI orchestration, environment setup, suite execution and report publication.
-- **Playwright** — test execution and assertions across browser, API and database layers.
-- **Jira reporter** — maps JUnit results to Jira Test Cases and updates their latest automation fields.
+- **Playwright** — UI, REST API, database and end-to-end test execution.
+- **Jira result reporter** — maps JUnit results to Jira Test Cases and updates their latest automation fields.
 - **Atlassian Forge** — authenticated ingestion, historical execution storage and Jira reporting UI.
-- **PostgreSQL** — application persistence under test; it is not used as the automation history store.
+- **PostgreSQL** — application persistence under test; it is separate from the automation history store.
+- **Forge KVS** — stores per-test and workflow execution history for the Jira reporting experience.
+
+### End-to-end architecture
+
+The diagram shows both the application being tested and the QA evidence flow from requirements through execution to release reporting.
 
 \`\`\`mermaid
-flowchart TD
-    A[Requirements and Test Design] --> B[Jira Test Cases]
-    B -->|Manual trigger| C[GitHub Actions]
-    C --> D[Playwright]
-    D --> E[Frontend UI]
-    D --> F[Express REST API]
-    D --> G[PostgreSQL]
-    D --> H[JUnit, HTML, screenshots and traces]
-    H --> I[Jira result reporter]
-    I --> B
-    I --> J[Forge authenticated ingestion]
-    J --> K[Forge KVS execution history]
-    K --> L[Test History]
-    K --> M[Workflow Execution Report]
-    M --> N[Live Readiness view]
-    N --> O[Shared readiness model]
-    O --> P[Release Snapshots]
-    O --> Q[Generated HTML report]
-    Q --> R[GitHub Pages archive]
-    P --> S[Confluence release snapshot page]\n    S --> T[Forge visual release dashboard macro]
+flowchart LR
+    subgraph APP["Application under test"]
+        USER["User / Browser"]
+        FE["Vercel<br/>Vite + TypeScript"]
+        API["Render<br/>Node.js + Express REST API"]
+        DB[("PostgreSQL<br/>Application data")]
+        USER --> FE
+        FE -->|HTTPS| API
+        API --> DB
+    end
+
+    subgraph QA["QA automation and reporting"]
+        REQ["Requirements<br/>and test design"]
+        JIRA["Jira Cloud<br/>Test Cases"]
+        GHA["GitHub Actions"]
+        PW["Playwright Test<br/>UI · API · DB · E2E"]
+        RESULTS["JUnit results<br/>and test reports"]
+        REPORTER["Jira result reporter"]
+        FORGE["Forge authenticated<br/>ingestion"]
+        KVS[("Forge KVS<br/>Execution history")]
+        HISTORY["Test History<br/>Workflow Execution Report"]
+        READINESS["Shared Live Readiness<br/>model"]
+        SNAPSHOT["Release Snapshots"]
+        HTML["Generated HTML<br/>readiness report"]
+        PAGES["GitHub Pages"]
+        CONFLUENCE["Confluence<br/>release snapshot page"]
+        MACRO["QA Release Dashboard<br/>Forge macro"]
+
+        REQ --> JIRA
+        JIRA -->|Approved manual trigger| GHA
+        GHA --> PW
+        PW --> RESULTS
+        RESULTS --> REPORTER
+        REPORTER -->|Latest result| JIRA
+        REPORTER --> FORGE
+        FORGE --> KVS
+        KVS --> HISTORY
+        HISTORY --> READINESS
+        READINESS --> SNAPSHOT
+        READINESS --> HTML
+        HTML --> PAGES
+        SNAPSHOT --> CONFLUENCE
+        CONFLUENCE --- MACRO
+    end
+
+    PW -->|Browser tests| FE
+    PW -->|API tests| API
+    PW -->|DB assertions| DB
 \`\`\`
 
+**Storage boundary:** PostgreSQL stores employee application data. Forge KVS stores QA execution history. They serve different purposes and are not interchangeable.
+
 ### System under test
+
+The deployed application follows this runtime path:
 
 \`\`\`text
 Browser
@@ -89,10 +126,9 @@ Render REST API (Node.js + Express)
   |
   v
 PostgreSQL database
-
-Playwright validates the browser, API contracts and persisted database state.
-Local development can use PostgreSQL in Docker Compose.
 \`\`\`
+
+Playwright validates browser behavior, API contracts and persisted database state. Local development can use PostgreSQL in Docker Compose.
 
 ### Technology stack
 
@@ -231,9 +267,9 @@ The dashboard's visual-polish and evidence-interaction improvements have been me
 
 The readiness HTML report is generated from the same readiness model used by the Forge view. This keeps the core calculations shared while allowing a browser-friendly report to be published independently.
 
-- [Latest readiness HTML report](https://muktab.github.io/QA-CRUD-Lab/readiness/live-readiness.html)
-- [Readiness report history](https://muktab.github.io/QA-CRUD-Lab/readiness/history/)
-- [Playwright report archive](https://muktab.github.io/QA-CRUD-Lab/reports/)
+- [Latest readiness HTML report](https://muktabar.github.io/QA-CRUD-Lab/readiness/live-readiness.html)
+- [Readiness report history](https://muktabar.github.io/QA-CRUD-Lab/readiness/history/)
+- [Playwright report archive](https://muktabar.github.io/QA-CRUD-Lab/reports/)
 
 Playwright reports are published from supported main-branch TEST Smoke, TEST Regression and Single Test workflow runs. The separate GitHub Actions artifact remains useful for raw downloadable output and failure attachments; artifacts have finite retention, while the Pages archive provides stable browser links.
 
