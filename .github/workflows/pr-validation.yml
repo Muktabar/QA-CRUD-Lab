@@ -37,6 +37,61 @@ jobs:
       - name: Type-check Playwright suite
         run: npx tsc --noEmit
 
+      - name: Verify public evidence sanitization
+        working-directory: .
+        run: |
+          node --check qa-crud-lab-test-history/src/shared/readiness-html-report.mjs
+          node scripts/test-public-readiness-sanitization.mjs
+          python -m py_compile .github/scripts/build-public-playwright-summary.py
+
+  security-audit:
+    name: Full-history secret and public-document scan
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    steps:
+      - name: Check out full repository history
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Install PDF text extraction utility
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes poppler-utils
+
+      - name: Scan documentation and PDFs for likely sensitive content
+        run: python3 scripts/security-scan-public-docs.py
+
+      - name: Set up Node.js for application and Forge validation
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Type-check backend
+        run: |
+          npm ci --prefix backend
+          npm run typecheck --prefix backend
+
+      - name: Build frontend and validate Vercel proxy types
+        run: |
+          npm ci --prefix frontend
+          npm run build --prefix frontend
+
+      - name: Install Forge app dependencies
+        run: npm ci --prefix qa-crud-lab-test-history
+
+      - name: Syntax-check Forge resolver modules
+        working-directory: qa-crud-lab-test-history
+        run: |
+          node --input-type=module --check < src/resolvers/jira-test-history.js
+          node --input-type=module --check < src/resolvers/history-ingest.js
+          ruby -e "require 'yaml'; YAML.load_file('manifest.yml')"
+      - name: Scan all Git refs and historical commits with Gitleaks
+        run: |
+          docker run --rm -v "$PWD:/repo" ghcr.io/gitleaks/gitleaks:v8.30.1 git --log-opts="--all" --redact --no-banner /repo
+
   test-smoke:
     name: TEST Smoke suite
     if: github.event.pull_request.head.repo.full_name == github.repository
@@ -79,17 +134,19 @@ jobs:
           DB_PASSWORD: ${{ secrets.DB_PASSWORD }}
           DB_SSL: ${{ secrets.DB_SSL }}
 
-      - name: Upload Playwright report and failure evidence
+      - name: Build public-safe Playwright summary
+        if: always()
+        working-directory: .
+        run: python .github/scripts/build-public-playwright-summary.py --junit "tests/test-results-test-smoke/junit.xml" --output tests/public-summary.json
+
+      - name: Upload sanitized summary only
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: playwright-pr-${{ github.event.pull_request.number }}
-          path: |
-            tests/playwright-report-test-smoke/
-            tests/test-results-test-smoke/
+          name: public-summary-pr-${{ github.run_id }}-${{ github.run_attempt }}
+          path: tests/public-summary.json
           if-no-files-found: ignore
-          retention-days: 14
-
+          retention-days: 1
   summary:
     name: Validation summary
     if: always()
@@ -112,6 +169,6 @@ jobs:
               echo '- TEST Smoke integration tests: skipped for fork safety; rerun from a trusted same-repository branch after review.'
             else
               echo "- TEST Smoke integration tests: ${TEST_RESULT}"
-              echo '- Download the Playwright HTML report and failure evidence from this run’s artifacts.'
+              echo '- Download the sanitized test summary from this run’s artifacts. Raw reports, traces and screenshots are not uploaded from this public repository.'
             fi
           } >> "$GITHUB_STEP_SUMMARY"

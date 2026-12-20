@@ -1,7 +1,7 @@
 # QA-CRUD-Lab — Project Plan, Decisions and Roadmap
 
-**Last updated:** 18 December 2026  
-**Project status:** Core QA automation and reporting MVP implemented; final MVP work is Live Readiness polish, scheduled-run verification and Confluence publication.
+**Last updated:** 20 December 2026  
+**Project status:** Core QA automation, Live Readiness and Confluence release dashboard are implemented. Current focus is public-evidence security hardening and recruiter-facing review; nightly scheduler verification and Vercel skip-build investigation are deferred.
 
 This document is the continuity record for the project's objective, architecture decisions, completed milestones, current limitations and next actions. The repository and running implementation are the source of truth; update this document when implementation status changes.
 
@@ -158,7 +158,7 @@ Agreed suite model:
 - Added read-only Production Smoke.
 - Added Jira-triggered single-Test-Case execution.
 - Configured GitHub Environments, secrets and TEST concurrency controls.
-- Added Playwright report and failure artifact uploads.
+- Initially added Playwright report and failure artifact uploads; this historical behavior is superseded by Phase 9's sanitized-only artifact policy.
 
 **Outcome:** test execution can be started from CI or approved Jira triggers.
 
@@ -196,17 +196,18 @@ Agreed suite model:
 
 **Outcome:** the project shows both the history of an individual Test Case and the history of a complete workflow run.
 
-### Phase 9 — Playwright HTML publication and archive
+### Phase 9 — Public-safe Playwright and readiness report publication
 
 - Added a GitHub Pages publication workflow for supported main-branch TEST Smoke, TEST Regression and Single Test executions.
-- Publishes browser-accessible Playwright reports under stable run-specific paths.
-- Maintains a persistent report archive on the \`playwright-report-archive\` branch.
-- Publishes a readiness report and historical readiness archive.
-- Keeps raw GitHub Actions artifacts as downloadable evidence with finite retention.
+- Publishes per-run HTML summaries containing only stable Test IDs, coarse outcomes and durations.
+- Stores only marked sanitized summary pages in the \`playwright-report-archive\` branch.
+- Publishes readiness HTML using the shared readiness model with the public-safe renderer enabled.
+- The public readiness report omits Jira issue keys/URLs, issue summaries, Story and Bug details, and exception reasons/identifiers.
+- Test workflows upload only sanitized JSON summary artifacts (one-day retention); raw HTML reports, JUnit XML, traces, screenshots and failure diagnostics are not uploaded from this public repository.
 
-**Outcome:** reviewers can open HTML reports in a browser rather than relying only on artifact ZIP downloads.
+**Outcome:** recruiters can inspect browser-friendly public QA evidence without receiving raw test-session data or private Jira issue details.
 
-**Security condition:** public Pages content must be sanitized and approved. Do not publish raw private Jira content, personal data, credentials or production information.
+**Security condition:** GitHub Actions artifacts in a public repository are readable by anyone with repository read access. Never treat them as private storage; publish only explicitly approved sanitized data.
 
 ### Phase 10 — Live Readiness and release evidence
 
@@ -236,14 +237,14 @@ Implemented in the existing Forge project reporting experience, with a shared re
 - Snapshots preserve the selected evidence and assessment independently of later live execution changes.
 - Snapshot operations and HTML/report publication are separate from the continuously updated Live Readiness view.
 
-#### Current limitations / polish still open
+#### Remaining product limitations (not current UI blockers)
 
-- The current assessment is based on the canonical Test Case inventory; it is not yet a full release/version selector with configurable release scope.
+- The assessment is based on the canonical Test Case inventory; it is not yet a full release/version selector with configurable release scope.
 - Test Criticality and formal release-impact metadata are not comprehensively configured.
 - Linked Bugs are surfaced but do not automatically block readiness.
-- The Live Readiness layout needs final visual polish.
-- Status filters work; table sorting has a known interaction defect. Required behavior is tri-state: default/no sort → first click ascending → second click descending → third click back to default.
 - Continue to verify edge cases for missing, failed, stale, rerun and exception evidence without redesigning the model.
+
+The previously identified Live Readiness layout and tri-state sorting polish is considered complete based on the latest implementation and user verification.
 
 **Outcome:** the project has moved from test execution reporting into evidence-based readiness and point-in-time release records.
 
@@ -258,6 +259,10 @@ Implemented in the existing Forge project reporting experience, with a shared re
 Current repository configuration:
 - Enabled flag: \`.github/nightly-test-smoke.json\`.
 - Schedule: \`.github/workflows/manual-test-smoke.yml\`.
+| `.github/scripts/build-public-playwright-summary.py` | Whitelist-only public summary JSON builder |
+| `scripts/test-public-readiness-sanitization.mjs` | Regression test for public readiness redaction |
+| `scripts/security-scan-public-docs.py` | Privacy scan for public Markdown and PDF documentation |
+| `.github/workflows/purge-public-playwright-evidence.yml` | Confirmed cleanup of legacy public artifacts and archive history |
 - Configuration UI: **Nightly TEST Smoke Configuration** workflow.
 - Current cron expression: \`0 21 * * *\` (21:00 UTC; 22:00 in Hannover during CET winter time).
 
@@ -267,25 +272,28 @@ Current repository configuration:
 
 The project should now converge on a finished, understandable portfolio rather than expand into a larger platform.
 
-### Priority 1 — Finish Live Readiness interaction and visual polish
+### Priority 1 — Confluence Release Snapshot dashboard: completed
 
-- Improve the page layout and spacing so the information hierarchy is clear.
-- Keep the working status filters.
-- Fix tri-state sorting for User Stories, Executed and Open Bugs (or the corresponding current table columns):
-  1. Default state: original order, no active sort.
-  2. First click: ascending.
-  3. Second click: descending.
-  4. Third click: return to original/no-sort state.
-- Ensure the sort indicator reflects the actual applied order.
-- Verify that filtering and sorting work together and that changing filters does not leave a misleading sort indicator.
-- Avoid redesigning the readiness model to solve a UI interaction defect.
+- PR #60: improved release decision hierarchy, execution quality panels, KPI descriptions, risks/attention hierarchy, evidence ordering and snapshot metadata.
+- PR #61: added client-side search, result/layer/bug filters, sorting and pagination.
+- PR #63: fixed dropdown alignment, added the User Story column and the All pagination option; new snapshots preserve linked Story data.
+- The merged changes were pulled, Forge-linted, deployed to the development environment and verified in the existing Confluence macro.
+- The existing immutable snapshot remains unchanged; a new snapshot is required to populate Story data that was not preserved in older snapshots.
 
-**Acceptance:** the visible rows match the active sort direction; reset restores the default order; filters continue to work.
+**Acceptance:** completed. The existing Confluence page displays the selected immutable snapshot and working search/filter/sort/pagination controls. Republishing the same snapshot updates its existing page rather than creating a duplicate.
 
-### Priority 2 — Verify nightly TEST Smoke
+### Priority 2 — Live Readiness UI polish: completed
 
-- Confirm the current schedule is \`0 21 * * *\` UTC and the enabled flag is \`true\`.
-- Wait for a scheduled run and verify the GitHub Actions event is \`schedule\`, not \`workflow_dispatch\`.
+- Layout and spacing improvements completed.
+- Status filters and table sorting verified by the user.
+- No readiness-model redesign was required.
+
+**Acceptance:** completed; do not reopen unless a reproducible defect is reported.
+
+### Priority 3 — Verify nightly TEST Smoke (deferred)
+
+- Confirm the current schedule is `0 21 * * *` UTC and the enabled flag is `true`.
+- Wait for a scheduled run and verify the GitHub Actions event is `schedule`, not `workflow_dispatch`.
 - Confirm the schedule gate permits execution.
 - Confirm Playwright runs and the Jira/Forge reporting path records the run.
 - If the scheduler does not trigger, inspect the default-branch workflow, schedule activation and GitHub event history before changing the implementation.
@@ -293,58 +301,28 @@ The project should now converge on a finished, understandable portfolio rather t
 
 **Acceptance:** at least one successful scheduled event is visible, with the expected TEST Smoke reporting evidence.
 
-### Priority 3 — Confluence Release Snapshot dashboard: implemented; polish verification in progress
+### Priority 4 — Final public portfolio security review and freeze (current focus)
 
-The Confluence integration is implemented and has been exercised on the development Forge installation connected to the user's Atlassian site.
+- Merge the public-evidence security remediation PR.
+- Run **04 · SECURITY — Purge legacy public Playwright evidence** with the confirmation value `PURGE`; this deletes legacy raw report artifacts, rewrites the archive branch to remove the old raw report history, and redeploys a sanitized Pages site.
+- Verify that the current Pages site contains only marked sanitized summaries and that no legacy raw report paths remain.
+- Verify that legacy raw Playwright / JUnit / Pages artifacts have been deleted from the public repository. New public artifacts must contain only Test ID, outcome and duration.
+- Review the automated full-history Gitleaks scan (all fetched refs and historical commits) and the documentation/PDF privacy scan; resolve any findings before go/no-go.
+- Review application/API and Forge security boundaries; confirm public demo links work and private Jira/Confluence areas remain access-controlled.
+- Set `API_READ_ONLY=true` on the Render Production API service and verify POST/PATCH/DELETE return HTTP 405; keep the TEST demo API writable with synthetic data only.
+- Add a short recruiter walkthrough from Test ID → GitHub Actions → Forge history → Live Readiness → immutable Confluence snapshot.
+- Freeze the MVP after the public-data audit passes.
 
-#### Completed setup and publishing flow
+Confluence check: public links are disabled on the Release Management and Release Snapshot pages. Their current `OPEN` restriction state means anyone with access to the Confluence space can edit them; consider changing general access to view-only, but do not change page permissions without explicit approval.
 
-- Created the Confluence space **QA-CRUD-Lab** (space key: `QACRUDLab`).
-- Created the **Release Management** parent page (page ID `327876`) and a Release Snapshot child page (page ID `688150`).
-- Added Forge Confluence product compatibility and installed the development app on the Confluence site.
-- Added the manual snapshot publishing resolver and **Publish / Update** and **Open Confluence release page** actions.
-- Confirmed that the initial snapshot page was created and that republishing the same snapshot updated that page to a new Confluence page version rather than creating a duplicate.
-- Added the `QA Release Dashboard` Forge macro to the existing Release Snapshot page.
-- Confirmed the macro loads the stored snapshot and renders in Confluence.
-- Changed the Confluence page layout to a wider/max-width presentation so the dashboard can use more horizontal space.
-- Kept the readiness verdict and evidence immutable; the macro does not independently recalculate readiness.
+**Acceptance:** no raw test artifacts or private Jira details are published; a recruiter can follow the public evidence without access to private systems.
 
-#### Agreed architecture and boundaries
+### Priority 5 — Vercel skip-build investigation (deferred)
 
-- Jira/Forge remains the source of truth for readiness, execution history, defects, exceptions and snapshots.
-- Confluence is the stakeholder-facing presentation, access-control and page-history layer.
-- Publishing is manual and snapshot-based.
-- Republishing the same snapshot updates its existing page.
-- Do not add bidirectional sync, automatic publishing after every test run, independent Confluence readiness calculations or a second reporting model.
-- Public GitHub Pages must not become a destination for private Jira/Confluence snapshot data.
+- Track the behavior where workflow-only changes unexpectedly triggered a frontend build despite the project's skip-build configuration.
+- Investigate separately after the public-evidence security review; do not expand the current release-dashboard scope.
 
-#### Dashboard improvements merged to main
-
-- **PR #60:** stronger release decision and execution quality panels, clearer KPI descriptions, risks/attention hierarchy, evidence ordering, clickable Jira bug links, and improved workflow/scope/snapshot metadata.
-- **PR #61:** client-side search across Test ID/Jira key/summary/bug key; result, FE/BE/DB layer and linked-bug filters; selectable sorting and direction; 10/25/50 rows-per-page pagination; clear-filters action.
-- These PRs are merged, but their new UI code still requires Forge lint, deployment to the development environment and functional verification in the existing Confluence macro. Do not mark the latest controls as runtime-verified until that test is completed.
-
-**Acceptance:** the existing Confluence page displays the selected immutable snapshot, supports investigation through working search/filter/sort/pagination controls, and republishing the same snapshot updates rather than duplicates the page.
-
-### Priority 4 — Final public portfolio review and freeze
-
-- Review README and roadmap for accuracy.
-- Verify public GitHub Pages reports contain only approved/sanitized data.
-- Check that no secrets, tokens, private Jira data or personal information are committed or published.
-- Confirm public demo links work and private Jira/Confluence areas are clearly identified as access-controlled.
-- Add a short reviewer walkthrough explaining how to follow a Test Case from Jira to a GitHub Actions run, Forge history and readiness evidence.
-- Freeze the MVP after the Confluence publishing flow is verified.
-
-**Acceptance:** a recruiter can understand the architecture and follow the public evidence without needing access to private systems.
-
-### Priority 5 — Nightly verification, Live Readiness polish and portfolio close-out
-
-- Confirm at least one successful scheduled TEST Smoke run with event type `schedule`; manual dispatch is not scheduler verification.
-- Keep any remaining Live Readiness table interaction issues separate from the Confluence macro's new evidence controls.
-- Complete final public GitHub Pages sanitization, documentation accuracy and recruiter walkthrough.
-- Track the Vercel behavior where workflow-only changes unexpectedly triggered a frontend build despite the project's skip-build configuration as a non-blocking improvement; investigate separately without expanding the current release-dashboard scope.
-
-**Acceptance:** scheduled execution is proven, the public portfolio is safe and understandable, and the remaining limitations are accurately documented.
+**Acceptance:** document the cause and any low-risk correction without delaying the portfolio security close-out.
 
 ## 6. Explicitly deferred work
 
@@ -367,10 +345,16 @@ These ideas are not MVP blockers and should not be started unless there is a con
 - Use least-privilege GitHub workflow permissions and repository-scoped secrets.
 - Jira-triggered inputs must be validated against explicit allowlists.
 - Never accept arbitrary shell commands or unrestricted Playwright filters from Jira.
-- Production checks stay read-only.
+- Production Smoke automation stays read-only.
+- The TEST demo API remains unauthenticated CRUD for portfolio demonstration and automation; use synthetic data only and never enter real employee PII. The backend supports `API_READ_ONLY=true`; enable this on the Render Production API service before treating Production as read-only. A real production service still requires authentication/authorization and explicit write controls.
+- PostgreSQL TLS currently uses `rejectUnauthorized: false` when `DB_SSL=true`; validate the managed database certificate chain before changing this setting.
+- The Vercel proxy allowlists both TEST and Production API origins, and API responses are marked `no-store`.
 - Local infrastructure restart tests stay off hosted CI.
 - Do not publish raw private Jira or Confluence data to public GitHub Pages.
-- Public HTML reports must be reviewed for sensitive content before publication.
+- GitHub Actions artifacts in this public repository are public to repository readers; upload sanitized summary JSON only.
+- Never upload raw Playwright HTML, JUnit XML, traces, screenshots or failure diagnostics as public-repository artifacts.
+- Public readiness HTML must use \`publicSafe: true\` and omit Jira keys, issue summaries, Story/Bug details and exception reasons.
+- Public Pages publication must restore only explicitly marked sanitized files.
 - Keep TEST and Production endpoints/database credentials separate.
 
 ## 8. Key repository locations
@@ -414,9 +398,9 @@ The next person continuing this project should:
 
 1. Read this roadmap and the root README.
 2. Inspect the current code and workflow files on \`main\`; documentation is a guide, not a substitute for checking implementation.
-3. Finish the Live Readiness tri-state sorting and layout polish.
-4. Verify an actual scheduled TEST Smoke event.
-5. Deploy and verify the merged Confluence dashboard polish and evidence controls (PRs #60 and #61) in the existing page.
-6. Perform the final public-data/security review and freeze the MVP.
+3. Confirm Live Readiness UI polish is complete; do not reopen without a reproducible defect.
+4. Confirm the Confluence dashboard improvements in PRs #60–#63 are deployed and verified.
+5. Merge and run the public-evidence cleanup workflow, then verify the public site and artifact inventory.
+6. Complete the historical credential/privacy audit and recruiter walkthrough. Keep nightly Smoke verification and Vercel skip-build investigation deferred.
 
 **Definition of done:** the project tells one coherent story from requirements and test design through execution, traceable results, readiness assessment, immutable release evidence and stakeholder communication.

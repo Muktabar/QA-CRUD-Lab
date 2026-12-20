@@ -52,13 +52,16 @@ jobs:
           GITHUB_REPOSITORY: ${{ github.repository }}
         run: node scripts/report-junit-to-jira.mjs
 
-      - name: Upload HTML report, JUnit XML and failure evidence
+      - name: Build public-safe Playwright summary
+        if: always()
+        working-directory: .
+        run: python .github/scripts/build-public-playwright-summary.py --junit "tests/test-results-production-smoke/junit.xml" --output tests/public-summary.json
+
+      - name: Upload sanitized summary only
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: junit-validation-be-pos-006-${{ github.run_id }}
-          path: |
-            tests/playwright-report/
-            tests/test-results-production-smoke/
+          name: public-summary-${{ github.run_id }}-${{ github.run_attempt }}
+          path: tests/public-summary.json
           if-no-files-found: ignore
-          retention-days: 14
+          retention-days: 1

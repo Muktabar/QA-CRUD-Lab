@@ -1,4 +1,4 @@
-name: 03 · REPORTING — Readiness HTML Report
+name: 03 · REPORTING — Public-safe Readiness and Playwright Summaries
 
 on:
   workflow_dispatch:
@@ -12,7 +12,7 @@ concurrency:
 
 jobs:
   publish:
-    name: Publish archived readiness and Playwright reports
+    name: Publish approved public-safe reports only
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -20,78 +20,102 @@ jobs:
       id-token: write
 
     steps:
-      - name: Checkout published report archive
+      - name: Checkout sanitized report archive
         uses: actions/checkout@v4
         with:
           ref: playwright-report-archive
           path: report-history
 
-      - name: Assemble GitHub Pages site
+      - name: Assemble public site from marked safe reports only
         run: |
           mkdir -p public-site/reports public-site/readiness
-          if [ -d report-history/reports ]; then
-            cp -a report-history/reports/. public-site/reports/
-          fi
-          if [ -d report-history/readiness ]; then
-            cp -a report-history/readiness/. public-site/readiness/
-          fi
-          touch public-site/.nojekyll
           python - <<'PY'
           import html
           import pathlib
+          import shutil
 
+          archive = pathlib.Path("report-history")
           root = pathlib.Path("public-site")
+
+          # Only marked sanitized per-run summaries may be published. Never copy
+          # raw Playwright report directories, trace ZIPs, screenshots or attachments.
+          source_reports = archive / "reports"
+          if source_reports.exists():
+              for source in source_reports.glob("*/index.html"):
+                  try:
+                      content = source.read_text(encoding="utf-8")
+                  except (OSError, UnicodeDecodeError):
+                      continue
+                  if "<!-- QA-CRUD-LAB-PUBLIC-SUMMARY -->" not in content:
+                      continue
+                  destination = root / "reports" / source.parent.name / "index.html"
+                  destination.parent.mkdir(parents=True, exist_ok=True)
+                  shutil.copyfile(source, destination)
+
+          # Jira issue keys, summaries, story/bug details and exception reasons
+          # are omitted from public readiness reports by the public-safe renderer.
+          source_readiness = archive / "readiness"
+          if source_readiness.exists():
+              for source in source_readiness.rglob("*.html"):
+                  try:
+                      content = source.read_text(encoding="utf-8")
+                  except (OSError, UnicodeDecodeError):
+                      continue
+                  if '<meta name="qa-crud-lab-public-readiness" content="v1">' not in content:
+                      continue
+                  relative = source.relative_to(source_readiness)
+                  destination = root / "readiness" / relative
+                  destination.parent.mkdir(parents=True, exist_ok=True)
+                  shutil.copyfile(source, destination)
+
           readiness = root / "readiness" / "live-readiness.html"
           readiness_history = root / "readiness" / "history"
           historical_readiness_reports = sorted(
               (path for path in readiness_history.glob("*.html") if path.name != "index.html"),
               key=lambda path: path.name,
-              reverse=True
+              reverse=True,
           ) if readiness_history.exists() else []
           history_links = "".join(
               '<li><a href="/QA-CRUD-Lab/readiness/history/' + html.escape(path.name, quote=True) +
               '">' + html.escape(path.stem) + '</a></li>'
               for path in historical_readiness_reports
           )
-          history_document = """<!doctype html>
-          <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-          <title>Live Readiness Report History</title>
-          <style>body{font:16px/1.5 system-ui,sans-serif;max-width:900px;margin:48px auto;padding:0 20px;color:#172033}
-          li{margin:10px 0}a{color:#2867c7}</style></head><body>
-          <h1>Live Readiness Report History</h1>
-          <p>Each report is a preserved publication and is not changed by later report generations.</p>
-          <p><a href="/QA-CRUD-Lab/readiness/live-readiness.html">Open latest Live Readiness report</a></p>
-          <ul>""" + history_links + """</ul></body></html>"""
-          readiness_history.mkdir(parents=True, exist_ok=True)
-          (readiness_history / "index.html").write_text(history_document, encoding="utf-8")
+          if readiness_history.exists():
+              history_document = """<!doctype html><html lang="en"><head><meta charset="utf-8">
+              <meta name="viewport" content="width=device-width, initial-scale=1">
+              <title>Public-safe Readiness History</title></head><body>
+              <h1>Public-safe Readiness History</h1>
+              <p>These reports contain aggregate quality metrics and stable automation IDs only.</p>
+              <p><a href="/QA-CRUD-Lab/readiness/live-readiness.html">Open latest Live Readiness summary</a></p>
+              <ul>""" + history_links + """</ul></body></html>"""
+              (readiness_history / "index.html").write_text(history_document, encoding="utf-8")
 
-          reports = sorted(
-              (root / "reports").iterdir(),
+          report_dirs = sorted(
+              (path for path in (root / "reports").iterdir() if path.is_dir()),
               key=lambda path: path.name,
-              reverse=True
+              reverse=True,
           ) if (root / "reports").exists() else []
           report_links = "".join(
               '<li><a href="/QA-CRUD-Lab/reports/' + html.escape(path.name, quote=True) +
               '/index.html">Playwright run ' + html.escape(path.name) + '</a></li>'
-              for path in reports if path.is_dir()
+              for path in report_dirs
           )
           readiness_link = (
-              '<p><a href="/QA-CRUD-Lab/readiness/live-readiness.html">Open latest Live Readiness HTML report</a></p>'
-              if readiness.exists() else '<p>No Live Readiness report has been published yet.</p>'
+              '<p><a href="/QA-CRUD-Lab/readiness/live-readiness.html">Open latest public-safe Live Readiness summary</a></p>'
+              if readiness.exists() else '<p>No public-safe Live Readiness summary has been published yet.</p>'
           )
-          readiness_history_link = (
-              '<p><a href="/QA-CRUD-Lab/readiness/history/">Browse previous Live Readiness reports</a></p>'
+          history_link = (
+              '<p><a href="/QA-CRUD-Lab/readiness/history/">Browse public-safe readiness history</a></p>'
+              if readiness_history.exists() else ''
           )
-          document = """<!doctype html>
-          <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-          <title>QA-CRUD-Lab Reports</title>
-          <style>body{font:16px/1.5 system-ui,sans-serif;max-width:900px;margin:48px auto;padding:0 20px;color:#172033}
-          section{background:#fff;border:1px solid #e2e7ef;border-radius:12px;padding:22px;margin:18px 0}
-          a{color:#2867c7}</style></head><body><h1>QA-CRUD-Lab Reports</h1>
-          <section><h2>Live Readiness</h2>""" + readiness_link + readiness_history_link + """</section>
-          <section><h2>Playwright execution reports</h2><ul>""" + report_links + """</ul></section>
+          document = """<!doctype html><html lang="en"><head><meta charset="utf-8">
+          <meta name="viewport" content="width=device-width, initial-scale=1">
+          <title>QA-CRUD-Lab Public Reports</title></head><body>
+          <h1>QA-CRUD-Lab Public Reports</h1><section><h2>Live Readiness</h2>""" + readiness_link + history_link + """</section>
+          <section><h2>Sanitized Playwright Summaries</h2><ul>""" + report_links + """</ul></section>
           </body></html>"""
           (root / "index.html").write_text(document, encoding="utf-8")
+          (root / ".nojekyll").touch()
           PY
 
       - name: Configure GitHub Pages

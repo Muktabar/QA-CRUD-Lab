@@ -1,7 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { invoke, requestJira } from '@forge/bridge';
 import { calculateReadinessReport } from '../../shared/readiness-model';
-import { generateReadinessHtmlReport } from '../../shared/readiness-html-report.mjs';
 
 // Stable GitHub Pages destinations are available even after the Jira page reloads.
 const READINESS_REPORT_URL = 'https://muktabar.github.io/QA-CRUD-Lab/readiness/live-readiness.html';
@@ -259,13 +258,7 @@ function App() {
     setPublishReadinessError('');
     setPublishingReadinessReport(true);
     try {
-      const html = generateReadinessHtmlReport(report, {
-        projectKey: PROJECT_KEY,
-        title: 'QA Readiness Report',
-        exceptions,
-        generatedAt: report.generatedAt,
-      });
-      const result = await invoke('publishLiveReadinessReport', { html });
+      const result = await invoke('publishLiveReadinessReport', { report });
       if (!result?.url) throw new Error('The publishing service did not return a report URL.');
     } catch (err) {
       console.error('Failed to publish Live Readiness HTML report:', err);
@@ -273,7 +266,7 @@ function App() {
     } finally {
       setPublishingReadinessReport(false);
     }
-  }, [report, exceptions]);
+  }, [report]);
 
 
   const loadReleaseSnapshots = useCallback(async () => {
@@ -741,7 +734,7 @@ function App() {
                   </Box>
                 </Inline>
                 <Inline space="space.200" alignBlock="center">
-                  {report.latestWorkflow.reportUrl && <Link href={report.latestWorkflow.reportUrl} openNewTab>Latest Playwright HTML report</Link>}
+                  {report.latestWorkflow.reportUrl && <Link href={report.latestWorkflow.reportUrl} openNewTab>Latest public test summary</Link>}
                   {report.latestWorkflow.runUrl && <Link href={report.latestWorkflow.runUrl} openNewTab>GitHub Actions run</Link>}
                 </Inline>
               </>
@@ -759,7 +752,7 @@ function App() {
               <Link href={READINESS_REPORT_HISTORY_URL} openNewTab>Readiness Report History</Link>
             </Inline>
             {publishReadinessError && <SectionMessage appearance="error"><Text>{publishReadinessError}</Text></SectionMessage>}
-            <Text color="color.text.subtle">The published report is publicly accessible through this repository's GitHub Pages site.</Text>
+            <Text color="color.text.subtle">The published report is public. It includes aggregate metrics and stable Test IDs only; Jira keys, issue summaries, linked defect details and exception reasons are omitted.</Text>
           </Stack>
 
 

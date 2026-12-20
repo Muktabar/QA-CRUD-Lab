@@ -21,23 +21,60 @@ const link = (url, label) => {
 
 const resultLabel = (row) => row.stale && row.status !== 'NOT EXECUTED'
   ? 'STALE (' + row.status + ')' : row.status;
+const toSafeCount = (value) => Number.isFinite(Number(value)) ? Math.max(0, Math.floor(Number(value))) : 0;
+
+const PUBLIC_TEST_ID_PATTERN = /^(?:BE-(?:POS|NEG|DB)|FE-UI|E2E)-\d{3}$/;
+const isSafePublicSummaryUrl = (value) => {
+  try {
+    const url = new URL(value);
+    return url.protocol === 'https:' && url.hostname === 'muktabar.github.io' &&
+      /^\/QA-CRUD-Lab\/reports\/\d+\/index\.html$/.test(url.pathname);
+  } catch {
+    return false;
+  }
+};
+const isSafeWorkflowUrl = (value) => {
+  try {
+    const url = new URL(value);
+    return url.protocol === 'https:' && url.hostname === 'github.com' &&
+      /^\/Muktabar\/QA-CRUD-Lab\/actions\/runs\/\d+(?:\/attempts\/\d+)?$/.test(url.pathname);
+  } catch {
+    return false;
+  }
+};
 
 export function generateReadinessHtmlReport(report, options = {}) {
   if (!report || !report.counts || !Array.isArray(report.rows)) {
     throw new TypeError('A readiness report produced by calculateReadinessReport() is required.');
   }
 
-  const projectKey = options.projectKey || 'QACR';
-  const title = options.title || 'QA Readiness Report';
-  const release = options.release || 'Not specified';
-  const generatedAt = options.generatedAt || report.generatedAt || new Date().toISOString();
-  const freshnessDays = report.freshnessThresholdDays ?? options.freshnessDays ?? 7;
-  const counts = report.counts;
+  const publicSafe = options.publicSafe === true;
+  const projectKey = publicSafe ? 'QA-CRUD-Lab' : (options.projectKey || 'QACR');
+  const title = publicSafe ? 'Public QA Readiness Summary' : (options.title || 'QA Readiness Report');
+  const release = publicSafe ? 'Public demonstration' : (options.release || 'Not specified');
+  const rawGeneratedAt = options.generatedAt || report.generatedAt || new Date().toISOString();
+  const generatedAt = publicSafe && !Number.isFinite(Date.parse(rawGeneratedAt))
+    ? new Date().toISOString() : rawGeneratedAt;
+  const freshnessDays = publicSafe
+    ? toSafeCount(report.freshnessThresholdDays ?? options.freshnessDays ?? 7)
+    : (report.freshnessThresholdDays ?? options.freshnessDays ?? 7);
+  const counts = publicSafe ? {
+    passed: toSafeCount(report.counts.passed),
+    failed: toSafeCount(report.counts.failed),
+    errors: toSafeCount(report.counts.errors),
+    missing: toSafeCount(report.counts.missing),
+    stale: toSafeCount(report.counts.stale),
+    openBugLinks: toSafeCount(report.counts.openBugLinks),
+    total: toSafeCount(report.counts.total),
+  } : report.counts;
+  const exceptionCount = publicSafe ? toSafeCount(report.exceptionCount) : (report.exceptionCount || 0);
+  const excludedCount = publicSafe ? toSafeCount(report.excludedCount) : (report.excludedCount || 0);
+  const supersededCount = publicSafe ? toSafeCount(report.supersededCount) : (report.supersededCount || 0);
   const resultCounts = {
     passed: report.rows.filter((row) => row.status === 'PASSED').length,
     failed: report.rows.filter((row) => row.status === 'FAILED').length,
     errors: report.rows.filter((row) => row.status === 'ERROR').length,
-    missing: report.rows.filter((row) => row.status === 'NOT EXECUTED').length,
+    missing: report.rows.filter((row) => publicSafe ? !['PASSED', 'FAILED', 'ERROR'].includes(row.status) : row.status === 'NOT EXECUTED').length,
   };
   const distributionTotal = Object.values(resultCounts).reduce((sum, value) => sum + value, 0);
   const pct = (value) => distributionTotal ? (value / distributionTotal) * 100 : 0;
@@ -50,50 +87,106 @@ export function generateReadinessHtmlReport(report, options = {}) {
     cursor += pct(resultCounts[key]);
     return color + ' ' + start + '% ' + cursor + '%';
   }).join(', ');
-  const exceptionDetails = (report.exceptionRows || []).map((row) => {
-    const exception = (options.exceptions || []).find((item) => item.issueKey === row.key) || {};
-    const bugList = (row.bugs || []).map((bug) => link(bug.url, bug.key) + ' — ' + escapeHtml(bug.summary)).join('<br>') || 'No linked open defects';
-    return '<tr><td>' + link(row.jiraUrl, row.testId || row.key) + '<br><span class="muted">' + escapeHtml(row.summary) + '</span></td><td>' +
-      escapeHtml(exception.reason || 'Reason not supplied') + '</td><td>' + bugList + '</td><td>' +
-      escapeHtml(formatDate(exception.createdAt)) + '</td></tr>';
-  }).join('');
-  const layers = [...new Set(report.rows.map((row) => row.layer || 'Unknown'))].sort();
+  const exceptionDetails = publicSafe
+    ? (report.exceptionRows || []).map((row) =>
+        '<tr><td>' + escapeHtml(row.testId || 'Automated test') +
+        '</td><td>Approved exception</td><td>Excluded from readiness calculation</td></tr>'
+      ).join('')
+    : (report.exceptionRows || []).map((row) => {
+        const exception = (options.exceptions || []).find((item) => item.issueKey === row.key) || {};
+        const bugList = (row.bugs || []).map((bug) => link(bug.url, bug.key) + ' — ' + escapeHtml(bug.summary)).join('<br>') || 'No linked open defects';
+        return '<tr><td>' + link(row.jiraUrl, row.testId || row.key) + '<br><span class="muted">' + escapeHtml(row.summary) + '</span></td><td>' +
+          escapeHtml(exception.reason || 'Reason not supplied') + '</td><td>' + bugList + '</td><td>' +
+          escapeHtml(formatDate(exception.createdAt)) + '</td></tr>';
+      }).join('');
+  const layers = [...new Set(report.rows.map((row) => publicSafe ? (['FE', 'BE', 'DB'].includes(row.layer) ? row.layer : 'Other') : (row.layer || 'Unknown')))].sort();
   const layerOptions = layers.map((layer) => '<option value="' + escapeHtml(layer) + '">' + escapeHtml(layer) + '</option>').join('');
   const evidenceRows = report.rows.map((row) => {
-    const stories = (row.stories || []).map((story) =>
+    const statusValue = row.status || 'NOT EXECUTED';
+    const status = publicSafe && !['PASSED', 'FAILED', 'ERROR', 'NOT EXECUTED'].includes(statusValue)
+      ? 'NOT EXECUTED' : statusValue;
+    const layer = publicSafe
+      ? (['FE', 'BE', 'DB'].includes(row.layer) ? row.layer : 'Other')
+      : (row.layer || 'Unknown');
+    const testId = publicSafe
+      ? (PUBLIC_TEST_ID_PATTERN.test(row.testId || '') ? row.testId : 'AUTOMATED-TEST')
+      : (row.testId || row.key);
+    const executedAt = publicSafe && !Number.isFinite(Date.parse(row.executedAt || ''))
+      ? '' : (row.executedAt || '');
+    const freshness = status === 'NOT EXECUTED' ? 'missing' : row.stale ? 'stale' : 'fresh';
+    const stories = publicSafe ? '—' : (row.stories || []).map((story) =>
       link(story.url, story.key) + '<br><span class="muted">' + escapeHtml(story.summary) + '</span>'
     ).join('<br>') || '—';
-    const bugs = (row.bugs || []).map((bug) => link(bug.url, bug.key)).join(', ') || '—';
-    const status = row.status || 'NOT EXECUTED';
-    const freshness = status === 'NOT EXECUTED' ? 'missing' : row.stale ? 'stale' : 'fresh';
-    const searchText = [
-      row.testId, row.key, row.summary, row.jiraUrl,
-      ...(row.stories || []).flatMap((story) => [story.key, story.summary]),
-      ...(row.bugs || []).map((bug) => bug.key),
-    ].join(' ');
-    return '<tr data-search="' + escapeHtml(searchText.toLowerCase()) + '" data-layer="' + escapeHtml(row.layer || 'Unknown') +
+    const bugs = publicSafe ? '—' : (row.bugs || []).map((bug) => link(bug.url, bug.key)).join(', ') || '—';
+    const searchText = publicSafe
+      ? testId
+      : [
+          row.testId, row.key, row.summary, row.jiraUrl,
+          ...(row.stories || []).flatMap((story) => [story.key, story.summary]),
+          ...(row.bugs || []).map((bug) => bug.key),
+        ].join(' ');
+    const storyCell = publicSafe ? '' : '<td>' + stories + '</td>';
+    const testCell = publicSafe
+      ? escapeHtml(testId)
+      : link(row.jiraUrl, testId) + '<br><span class="muted">' + escapeHtml(row.summary) + '</span>';
+    const bugCell = publicSafe
+      ? '<td>' + ((row.bugs || []).length ? String((row.bugs || []).length) + ' linked' : '—') + '</td>'
+      : '<td>' + bugs + '</td>';
+    const displayResult = publicSafe
+      ? (row.stale && status !== 'NOT EXECUTED' ? 'STALE (' + status + ')' : status)
+      : resultLabel(row);
+    return '<tr data-search="' + escapeHtml(searchText.toLowerCase()) + '" data-layer="' + escapeHtml(layer) +
       '" data-status="' + escapeHtml(status) + '" data-freshness="' + freshness + '" data-executed="' +
-      escapeHtml(row.executedAt || '') + '" data-bug-count="' + (row.bugs || []).length + '"><td>' +
-      stories + '</td><td>' + link(row.jiraUrl, row.testId || row.key) + '<br><span class="muted">' + escapeHtml(row.summary) +
-      '</span></td><td>' + escapeHtml(row.layer || 'Unknown') + '</td><td><span class="pill ' +
+      escapeHtml(executedAt) + '" data-bug-count="' + (row.bugs || []).length + '">' +
+      storyCell + '<td>' + testCell + '</td><td>' + escapeHtml(layer) + '</td><td><span class="pill ' +
       (row.stale ? 'amber' : status === 'PASSED' ? 'green' : status === 'FAILED' || status === 'ERROR' ? 'red' : 'grey') +
-      '">' + escapeHtml(resultLabel(row)) + '</span></td><td>' + escapeHtml(formatDate(row.executedAt)) +
-      '</td><td>' + bugs + '</td></tr>';
+      '">' + escapeHtml(displayResult) + '</span></td><td>' + escapeHtml(formatDate(executedAt)) +
+      '</td>' + bugCell + '</tr>';
   }).join('');
-  const readiness = report.readiness || 'UNKNOWN';
+  const evidenceColumnHeaders = publicSafe
+    ? '<th><button class="sort-button" type="button" data-sort-column="0">Test ID</button></th><th><button class="sort-button" type="button" data-sort-column="1">Layer</button></th><th><button class="sort-button" type="button" data-sort-column="2">Latest result</button></th><th><button class="sort-button" type="button" data-sort-column="3">Executed</button></th><th><button class="sort-button" type="button" data-sort-column="4">Linked defects</button></th>'
+    : '<th><button class="sort-button" type="button" data-sort-column="0">User Stories</button></th><th><button class="sort-button" type="button" data-sort-column="1">Test Case</button></th><th><button class="sort-button" type="button" data-sort-column="2">Layer</button></th><th><button class="sort-button" type="button" data-sort-column="3">Latest result</button></th><th><button class="sort-button" type="button" data-sort-column="4">Executed</button></th><th><button class="sort-button" type="button" data-sort-column="5">Open Bugs</button></th>';
+  const evidenceColumnCount = publicSafe ? 5 : 6;
+  const readiness = publicSafe ? (['READY', 'NOT READY'].includes(report.readiness) ? report.readiness : 'UNKNOWN') : (report.readiness || 'UNKNOWN');
   const statusClass = readiness === 'READY' ? 'good' : 'warning';
   const latest = report.latestWorkflow;
+  const workflowLabel = publicSafe
+    ? ({ TEST_SMOKE: 'TEST Smoke', TEST_REGRESSION: 'TEST Regression', SINGLE_TEST: 'Single Test' }[latest?.workflowType] || 'TEST workflow')
+    : (latest?.workflowName || latest?.workflowType || 'Unknown');
+  const rawWorkflowStatus = latest?.workflowStatus || 'Unknown';
+  const workflowStatus = publicSafe && !['success', 'failure', 'cancelled', 'timed_out', 'neutral', 'skipped'].includes(String(rawWorkflowStatus).toLowerCase())
+    ? 'Unknown' : rawWorkflowStatus;
+  const workflowStartedAt = publicSafe && !Number.isFinite(Date.parse(latest?.startedAt || ''))
+    ? '' : latest?.startedAt;
+  const workflowReportLink = publicSafe
+    ? (isSafePublicSummaryUrl(latest?.reportUrl) ? link(latest.reportUrl, 'Public test summary') : '')
+    : (latest?.reportUrl ? link(latest.reportUrl, 'Playwright HTML report') : '');
+  const workflowRunLink = publicSafe
+    ? (isSafeWorkflowUrl(latest?.runUrl) ? link(latest.runUrl, 'GitHub Actions run') : '')
+    : (latest?.runUrl ? link(latest.runUrl, 'GitHub Actions run') : '');
   const workflowBlock = latest ? '<div class="meta-grid"><div><span>Workflow</span><b>' +
-    escapeHtml(latest.workflowName || latest.workflowType || 'Unknown') + '</b></div><div><span>Workflow result</span><b>' +
-    escapeHtml(latest.workflowStatus || 'Unknown') + '</b></div><div><span>Started</span><b>' +
-    escapeHtml(formatDate(latest.startedAt)) + '</b></div></div><p class="links">' +
-    (latest.reportUrl ? link(latest.reportUrl, 'Playwright HTML report') : '') + ' ' +
-    (latest.runUrl ? link(latest.runUrl, 'GitHub Actions run') : '') + '</p>'
+    escapeHtml(workflowLabel) + '</b></div><div><span>Workflow result</span><b>' +
+    escapeHtml(workflowStatus) + '</b></div><div><span>Started</span><b>' +
+    escapeHtml(formatDate(workflowStartedAt)) + '</b></div></div><p class="links">' +
+    workflowReportLink + ' ' + workflowRunLink + '</p>'
     : '<p class="muted">No eligible TEST workflow execution has been recorded.</p>';
+  const publicMarker = publicSafe ? '<!-- QA-CRUD-LAB-PUBLIC-READINESS-SUMMARY --><meta name="qa-crud-lab-public-readiness" content="v1">' : '';
+  const exceptionSection = publicSafe
+    ? '<section class="section"><h2>Approved exceptions</h2><div class="panel"><p class="muted">' +
+      exceptionCount + ' Test Cases are excluded from the readiness calculation under approved exceptions. Internal exception identifiers and reasons are not included in this public report.</p></div></section>'
+    : '<section class="section"><h2>Exception details</h2><div class="panel table-wrap"><table><thead><tr><th>Test Case</th><th>Reason</th><th>Related open defects</th><th>Added</th></tr></thead><tbody>' +
+      (exceptionDetails || '<tr><td colspan="4">No active exceptions.</td></tr>') + '</tbody></table></div></section>';
+  const searchLabel = publicSafe ? 'Search Test IDs' : 'Search Test Cases';
+  const searchPlaceholder = publicSafe ? 'Search by stable automation ID...' : 'Search by Test Case or User Story...';
+  const footerText = publicSafe
+    ? 'Public-safe summary generated from the shared QA readiness model. Jira issue keys, issue summaries, Story and Bug details, and exception reasons are intentionally omitted. This is not an immutable Release Snapshot.'
+    : 'Generated from the shared QA readiness model. This report reflects the supplied evidence at the generation time; it is not an immutable Release Snapshot.';
+  const dateSortColumn = publicSafe ? 3 : 4;
+  const bugSortColumn = publicSafe ? 4 : 5;
 
   return `<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="color-scheme" content="light"><title>${escapeHtml(title)} · ${escapeHtml(projectKey)}</title>
+<meta name="color-scheme" content="light">${publicMarker}<title>${escapeHtml(title)} · ${escapeHtml(projectKey)}</title>
 <style>
 :root{--ink:#172033;--muted:#647084;--line:#e2e7ef;--canvas:#f3f5f8;--blue:#2867c7;--green:#15966a;--red:#c83d4b;--amber:#a96812}
 *{box-sizing:border-box}body{margin:0;background:var(--canvas);color:var(--ink);font:14px/1.5 Inter,system-ui,-apple-system,"Segoe UI",sans-serif}
@@ -127,37 +220,36 @@ ul{margin:0;padding-left:20px}.foot{border-top:1px solid var(--line);margin-top:
 <header class="top"><div class="brand">QA-CRUD-LAB <span class="muted">/ QUALITY ENGINEERING</span></div><span class="tag">WORKFLOW EXECUTION REPORT</span></header>
 <h1>${escapeHtml(title)}</h1><p class="muted">Release evidence report for project ${escapeHtml(projectKey)}.</p>
 <div class="meta"><span><b>Project:</b> ${escapeHtml(projectKey)}</span><span><b>Release:</b> ${escapeHtml(release)}</span><span><b>Generated:</b> ${escapeHtml(formatDate(generatedAt))}</span><span><b>Freshness:</b> ${escapeHtml(freshnessDays)} days</span></div>
-<section class="status ${statusClass}"><strong>${escapeHtml(readiness)}${report.exceptionCount ? ' WITH EXCEPTIONS' : ''}</strong>
-<p>Evaluated Test Cases require passing TEST evidence within the configured freshness window. Failed, errored, missing or stale evidence prevents READY. ${escapeHtml(report.exceptionCount || 0)} manually excepted Test Cases are excluded from this calculation and should be reviewed before sign-off.</p></section>
+<section class="status ${statusClass}"><strong>${escapeHtml(readiness)}${exceptionCount ? ' WITH EXCEPTIONS' : ''}</strong>
+<p>Evaluated Test Cases require passing TEST evidence within the configured freshness window. Failed, errored, missing or stale evidence prevents READY. ${escapeHtml(exceptionCount)} manually excepted Test Cases are excluded from this calculation and should be reviewed before sign-off.</p></section>
 <section class="section"><h2>Quality overview</h2><div class="grid">
 <div class="metric"><span>Fresh passed</span><b>${counts.passed ?? 0}</b></div><div class="metric"><span>Failed</span><b>${counts.failed ?? 0}</b></div><div class="metric"><span>Errors</span><b>${counts.errors ?? 0}</b></div>
 <div class="metric"><span>Missing</span><b>${counts.missing ?? 0}</b></div><div class="metric"><span>Stale</span><b>${counts.stale ?? 0}</b></div><div class="metric"><span>Distinct open Bugs</span><b>${counts.openBugLinks ?? 0}</b></div>
 </div><p class="muted" style="margin-top:10px">Freshness can overlap with execution outcomes. Open Bug links are informational and do not automatically block readiness.</p></section>
 <section class="section two"><article class="panel"><h2>Execution distribution</h2><div class="distribution"><div class="donut"><div class="hole"><b>${distributionTotal}</b><span>test cases</span></div></div><div class="legend">
 ${segments.map(([key,color]) => '<span><i class="dot" style="background:'+color+'"></i>'+({passed:'Passed',failed:'Failed',errors:'Errors',missing:'Not executed'}[key])+' <b>'+resultCounts[key]+' ('+Math.round(pct(resultCounts[key]))+'%)</b></span>').join('')}
-</div></div></article><article class="panel"><h2>Test Case exceptions (${report.exceptionCount || 0})</h2>
-${report.exceptionCount ? '<p class="muted">Manually excluded Test Cases are listed below with their reasons and related defects.</p>' : '<p class="muted">No active exceptions.</p>'}</article></section>
-<section class="section"><h2>Exception details</h2><div class="panel table-wrap"><table><thead><tr><th>Test Case</th><th>Reason</th><th>Related open defects</th><th>Added</th></tr></thead><tbody>
-${exceptionDetails || '<tr><td colspan="4">No active exceptions.</td></tr>'}</tbody></table></div></section>
+</div></div></article><article class="panel"><h2>Test Case exceptions (${exceptionCount})</h2>
+${exceptionCount ? '<p class="muted">Manually excluded Test Cases are excluded from the readiness calculation and reported separately.</p>' : '<p class="muted">No active exceptions.</p>'}</article></section>
+${exceptionSection}
 <section class="section"><h2>Latest eligible execution</h2><div class="panel">${workflowBlock}</div></section>
 <section class="section"><h2>Test Case evidence</h2><div class="panel">
 <div class="evidence-filters" role="search" aria-label="Filter Test Case evidence">
-<label class="filter-field">Search Test Cases<input id="evidence-search" type="search" placeholder="Search by Test Case or User Story..." autocomplete="off"></label>
+<label class="filter-field">${searchLabel}<input id="evidence-search" type="search" placeholder="${searchPlaceholder}" autocomplete="off"></label>
 <label class="filter-field">Layer<select id="evidence-layer"><option value="">All layers</option>${layerOptions}</select></label>
 <label class="filter-field">Latest result<select id="evidence-status"><option value="">All results</option><option value="PASSED">Passed</option><option value="FAILED">Failed</option><option value="ERROR">Error</option><option value="NOT EXECUTED">Not executed</option></select></label>
 <label class="filter-field">Freshness<select id="evidence-freshness"><option value="">All freshness</option><option value="fresh">Fresh</option><option value="stale">Stale</option><option value="missing">Missing</option></select></label>
 <button class="reset-filters" id="evidence-reset" type="button">Reset filters</button>
 </div>
 <p class="filter-summary" id="evidence-count" aria-live="polite">${report.rows.length} of ${report.rows.length} Test Cases shown</p>
-<div class="table-wrap"><table><thead><tr><th><button class="sort-button" type="button" data-sort-column="0">User Stories</button></th><th><button class="sort-button" type="button" data-sort-column="1">Test Case</button></th><th><button class="sort-button" type="button" data-sort-column="2">Layer</button></th><th><button class="sort-button" type="button" data-sort-column="3">Latest result</button></th><th><button class="sort-button" type="button" data-sort-column="4">Executed</button></th><th><button class="sort-button" type="button" data-sort-column="5">Open Bugs</button></th></tr></thead><tbody id="evidence-body">
-${evidenceRows || '<tr><td colspan="6">No in-scope Test Cases.</td></tr>'}
-<tr id="evidence-no-results" class="no-results" hidden><td colspan="6">No Test Cases match the selected filters.</td></tr></tbody></table></div></div></section>
+<div class="table-wrap"><table><thead><tr>${evidenceColumnHeaders}</tr></thead><tbody id="evidence-body">
+${evidenceRows || '<tr><td colspan="' + evidenceColumnCount + '">No in-scope Test Cases.</td></tr>'}
+<tr id="evidence-no-results" class="no-results" hidden><td colspan="${evidenceColumnCount}">No Test Cases match the selected filters.</td></tr></tbody></table></div></div></section>
 <section class="section"><h2>Scope and methodology</h2><div class="panel"><ul>
 <li>Eligible evidence: TEST Smoke, TEST Regression and Single Test workflows.</li><li>Production Smoke and local infrastructure runs are excluded.</li>
 <li>Evidence older than ${escapeHtml(freshnessDays)} days is stale.</li><li>Failed, errored, missing or stale evidence prevents READY.</li>
 <li>Manually excepted Test Cases are excluded from readiness and reported separately.</li><li>Open Bug links are informational; they do not automatically block readiness.</li>
-</ul><p class="muted" style="margin-top:12px">${counts.total ?? report.rows.length} evaluated Test Cases · ${report.exceptionCount || 0} exception-excluded · ${report.excludedCount || 0} opt-in / infrastructure excluded · ${report.supersededCount || 0} superseded excluded</p></div></section>
-<footer class="foot">Generated from the shared QA readiness model. This report reflects the supplied evidence at the generation time; it is not an immutable Release Snapshot.</footer>
+</ul><p class="muted" style="margin-top:12px">${counts.total ?? report.rows.length} evaluated Test Cases · ${exceptionCount} exception-excluded · ${excludedCount} opt-in / infrastructure excluded · ${supersededCount} superseded excluded</p></div></section>
+<footer class="foot">${footerText}</footer>
 </main>
 <script>
 (() => {
@@ -182,10 +274,10 @@ ${evidenceRows || '<tr><td colspan="6">No in-scope Test Cases.</td></tr>'}
     rows.sort((a, b) => {
       let left;
       let right;
-      if (column === 4) {
+      if (column === ${dateSortColumn}) {
         left = Date.parse(a.dataset.executed || '') || 0;
         right = Date.parse(b.dataset.executed || '') || 0;
-      } else if (column === 5) {
+      } else if (column === ${bugSortColumn}) {
         left = Number(a.dataset.bugCount || 0);
         right = Number(b.dataset.bugCount || 0);
       } else {

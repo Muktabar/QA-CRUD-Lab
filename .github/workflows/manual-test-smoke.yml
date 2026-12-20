@@ -86,18 +86,19 @@ jobs:
         run: npm run test:test-smoke
         working-directory: tests
 
-      - name: Upload Playwright report
-        id: upload-report
+      - name: Build public-safe Playwright summary
+        if: always()
+        working-directory: .
+        run: python .github/scripts/build-public-playwright-summary.py --junit "tests/test-results-test-smoke/junit.xml" --output tests/public-summary.json
+
+      - name: Upload sanitized summary only
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: test-smoke-report-${{ github.run_id }}
-          path: |
-            tests/playwright-report-test-smoke/
-            tests/test-results-test-smoke/
+          name: public-summary-${{ github.run_id }}-${{ github.run_attempt }}
+          path: tests/public-summary.json
           if-no-files-found: ignore
-          retention-days: 14
-
+          retention-days: 1
       - name: Report Playwright results to Jira and Forge
         if: always()
         env:

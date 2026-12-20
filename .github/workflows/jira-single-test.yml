@@ -101,19 +101,21 @@ jobs:
 
           npx playwright test
 
-      - name: Upload Playwright report and failure evidence
-        id: upload-report
+      - name: Build public-safe Playwright summary
+        if: always()
+        working-directory: .
+        env:
+          JUNIT_FILE: ${{ contains(fromJSON('["BE-POS-006","BE-POS-007"]'), inputs.test_id) && 'test-results-production-smoke/junit.xml' || 'test-results/junit.xml' }}
+        run: python .github/scripts/build-public-playwright-summary.py --junit "tests/$JUNIT_FILE" --output tests/public-summary.json
+
+      - name: Upload sanitized summary only
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: jira-single-test-${{ inputs.test_id }}-${{ github.run_id }}
-          path: |
-            tests/playwright-report/
-            tests/test-results/
-            tests/test-results-production-smoke/
+          name: public-summary-${{ github.run_id }}-${{ github.run_attempt }}
+          path: tests/public-summary.json
           if-no-files-found: ignore
-          retention-days: 14
-
+          retention-days: 1
       - name: Report result to Jira and Forge Test History
         if: always()
         env:

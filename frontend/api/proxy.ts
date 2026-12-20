@@ -3,7 +3,9 @@ import type { VercelRequest, VercelResponse } from "@vercel/node";
 
 const ALLOWED_METHODS = ["GET", "POST", "PATCH", "DELETE"];
 const TEST_API_ORIGIN = "https://qa-crud-lab-api-test.onrender.com";
+const PRODUCTION_API_ORIGIN = "https://qa-crud-lab-api.onrender.com";
 const TEST_FRONTEND_HOST = "qa-crud-lab-test.vercel.app";
+const PRODUCTION_FRONTEND_HOST = "qa-crud-lab.vercel.app";
 
 export default async function handler(
   req: VercelRequest,
@@ -22,6 +24,16 @@ export default async function handler(
   if (!["production", "test"].includes(appEnvironment)) {
     res.status(500).json({
       error: "Invalid APP_ENV configuration.",
+    });
+    return;
+  }
+
+  if (
+    req.headers.host?.toLowerCase() === PRODUCTION_FRONTEND_HOST &&
+    appEnvironment !== "production"
+  ) {
+    res.status(500).json({
+      error: "Production frontend requires the Production application environment.",
     });
     return;
   }
@@ -57,6 +69,13 @@ export default async function handler(
     ) {
       res.status(500).json({
         error: "Invalid API_TARGET configuration.",
+      });
+      return;
+    }
+
+    if (appEnvironment === "production" && target.origin !== PRODUCTION_API_ORIGIN) {
+      res.status(500).json({
+        error: "Production environment must target the approved Production backend.",
       });
       return;
     }
@@ -134,6 +153,8 @@ export default async function handler(
     });
 
     res.status(upstream.status);
+    res.setHeader("Cache-Control", "no-store");
+    res.setHeader("X-Content-Type-Options", "nosniff");
 
     const contentType = upstream.headers.get("content-type");
 

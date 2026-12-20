@@ -111,6 +111,8 @@ function validateRecord(record) {
     return false;
   }
 
+  if (record.repository !== 'Muktabar/QA-CRUD-Lab') return false;
+
   if (
     typeof record.runUrl !== 'string' ||
     record.runUrl.length > 500
@@ -152,6 +154,7 @@ function validateWorkflowRecord(record) {
   if (!Number.isInteger(record.runAttempt) || record.runAttempt < 1) return false;
   if (!Number.isInteger(record.runNumber) || record.runNumber < 1) return false;
   if (typeof record.repository !== 'string' || !/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(record.repository)) return false;
+  if (record.repository !== 'Muktabar/QA-CRUD-Lab') return false;
   if (typeof record.workflowName !== 'string' || record.workflowName.length < 1 || record.workflowName.length > 200) return false;
   if (!['TEST_SMOKE', 'TEST_REGRESSION', 'SINGLE_TEST'].includes(record.workflowType)) return false;
   if (!['TEST'].includes(record.environment)) return false;

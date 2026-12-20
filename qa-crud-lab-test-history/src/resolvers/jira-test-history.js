@@ -2,12 +2,27 @@ import Resolver from '@forge/resolver';
 import api, { route } from '@forge/api';
 import { randomUUID } from 'node:crypto';
 import { kvs, WhereConditions } from '@forge/kvs';
+import { generateReadinessHtmlReport } from '../shared/readiness-html-report.mjs';
 
 const resolver = new Resolver();
 
 const PAGE_SIZE = 20;
 const WORKFLOW_PAGE_SIZE = 100;
 const MAX_WORKFLOW_RECORDS = 1000;
+
+async function requireQacrProjectAdmin() {
+  const response = await api.asUser().requestJira(
+    route`/rest/api/3/mypermissions?projectKey=QACR&permissions=ADMINISTER_PROJECTS`
+  );
+  if (!response.ok) {
+    console.error('Unable to verify QACR project administration permission:', response.status);
+    throw new Error('Unable to verify project administration permission.');
+  }
+  const data = await response.json();
+  if (data?.permissions?.ADMINISTER_PROJECTS?.havePermission !== true) {
+    throw new Error('Only QACR project administrators can manage release-readiness exceptions and publish reports.');
+  }
+}
 
 resolver.define('getExecutionHistory', async (req) => {
   const issueKey = req.context?.extension?.issue?.key;
@@ -97,6 +112,8 @@ resolver.define('addLiveReadinessException', async (req) => {
     throw new Error('Invalid or missing Jira project context.');
   }
 
+  await requireQacrProjectAdmin();
+
   const issueKey = String(req.payload?.issueKey ?? '').trim().toUpperCase();
   const reason = String(req.payload?.reason ?? '').trim();
 
@@ -130,6 +147,8 @@ resolver.define('removeLiveReadinessException', async (req) => {
   if (projectKey !== 'QACR') {
     throw new Error('Invalid or missing Jira project context.');
   }
+
+  await requireQacrProjectAdmin();
 
   const issueKey = String(req.payload?.issueKey ?? '').trim().toUpperCase();
   if (!/^QACR-\d+$/.test(issueKey)) {
@@ -187,7 +206,7 @@ function escapeHtml(value) {
 function safeHttpsUrl(value) {
   try {
     const url = new URL(String(value ?? ''));
-    const allowedHosts = new Set(['github.com', 'muktab.github.io']);
+    const allowedHosts = new Set(['github.com', 'muktabar.github.io']);
     return url.protocol === 'https:' && allowedHosts.has(url.hostname.toLowerCase()) ? url.href : '';
   } catch {
     return '';
@@ -441,6 +460,8 @@ resolver.define('createReleaseSnapshot', async (req) => {
     throw new Error('Release Snapshots can only be created from the QACR project.');
   }
 
+  await requireQacrProjectAdmin();
+
   const source = req.payload?.report;
   const exceptions = req.payload?.exceptions;
   if (!source || !source.counts || !Array.isArray(source.rows) ||
@@ -544,13 +565,15 @@ resolver.define('deleteReleaseSnapshot', async (req) => {
     throw new Error('Release Snapshots can only be deleted from the QACR project.');
   }
 
+  await requireQacrProjectAdmin();
+
   const id = String(req.payload?.id ?? '');
   if (!/^release-snapshot#QACR#\d{13}#[0-9a-f-]{36}$/i.test(id)) {
     throw new Error('Invalid Release Snapshot identifier.');
   }
 
   const snapshot = await kvs.get(id);
-  if (!snapshot) throw new Error('Release Snapshot not found.');
+  if (!snapshot || snapshot.projectKey !== 'QACR') throw new Error('Release Snapshot not found or is outside the QACR project.');
 
   await kvs.delete(snapshotPublicationKey(id));
   await kvs.delete(id);
@@ -569,7 +592,7 @@ resolver.define('getReleaseSnapshot', async (req) => {
   }
 
   const snapshot = await kvs.get(id);
-  if (!snapshot) throw new Error('Release Snapshot not found.');
+  if (!snapshot || snapshot.projectKey !== 'QACR') throw new Error('Release Snapshot not found or is outside the QACR project.');
   const publication = await kvs.get(snapshotPublicationKey(id));
   return { snapshot, publication: publication ?? null };
 });
@@ -579,6 +602,8 @@ resolver.define('publishReleaseSnapshotToConfluence', async (req) => {
   if (req.context?.extension?.project?.key !== 'QACR') {
     throw new Error('Release Snapshots can only be published from the QACR project.');
   }
+
+  await requireQacrProjectAdmin();
 
   const id = String(req.payload?.id ?? '');
   const publicationKey = snapshotPublicationKey(id);
@@ -729,10 +754,30 @@ resolver.define('publishLiveReadinessReport', async (req) => {
     throw new Error('Readiness reports can only be published from the QACR project.');
   }
 
-  const html = req.payload?.html;
-  if (typeof html !== 'string' || !html.startsWith('<!doctype html>') ||
-      !html.includes('QA-CRUD-LAB') || Buffer.byteLength(html, 'utf8') > 800000) {
-    throw new Error('Invalid readiness HTML report or report exceeds the 800 KB publishing limit.');
+  await requireQacrProjectAdmin();
+
+  // Accept structured readiness data, never caller-supplied HTML. The shared
+  // renderer applies a strict public-safe allowlist on the Forge server.
+  const report = req.payload?.report;
+  if (!report || typeof report !== 'object' || !Array.isArray(report.rows) ||
+      report.rows.length > MAX_WORKFLOW_RECORDS || !report.counts ||
+      typeof report.counts !== 'object') {
+    throw new Error('Invalid readiness report payload.');
+  }
+  const reportPayloadSize = Buffer.byteLength(JSON.stringify(report), 'utf8');
+  if (reportPayloadSize > 800000) {
+    throw new Error('Readiness report payload exceeds the 800 KB publishing limit.');
+  }
+
+  const html = generateReadinessHtmlReport(report, {
+    projectKey: 'QA-CRUD-Lab',
+    title: 'Public QA Readiness Summary',
+    publicSafe: true,
+  });
+  if (!html.startsWith('<!doctype html>') ||
+      !html.includes('<!-- QA-CRUD-LAB-PUBLIC-READINESS-SUMMARY -->') ||
+      Buffer.byteLength(html, 'utf8') > 800000) {
+    throw new Error('Server-generated public readiness HTML failed validation.');
   }
 
   const token = process.env.READINESS_GITHUB_TOKEN;
@@ -771,7 +816,7 @@ resolver.define('publishLiveReadinessReport', async (req) => {
     headers,
     archivedPath,
     html,
-    'Archive Live Readiness HTML report ' + timestamp,
+    'Archive public-safe Live Readiness summary ' + timestamp,
     false
   );
   await putReadinessReportFile(
@@ -779,7 +824,7 @@ resolver.define('publishLiveReadinessReport', async (req) => {
     headers,
     READINESS_REPORT_PATH,
     html,
-    'Publish latest Live Readiness HTML report',
+    'Publish latest public-safe Live Readiness summary',
     true
   );
 
@@ -802,5 +847,6 @@ resolver.define('publishLiveReadinessReport', async (req) => {
     historyUrl: READINESS_REPORT_HISTORY_URL,
     status: 'deployment-started',
   };
+
 });
 export const handler = resolver.getDefinitions();
