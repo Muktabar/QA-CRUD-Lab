@@ -287,6 +287,7 @@ async function confluenceRequest(path, method, body) {
 
 function confluencePageUrl(page) {
   const webui = page?._links?.webui;
+  if (typeof webui === 'string' && webui.startsWith('https://')) return webui;
   if (typeof webui === 'string' && webui.startsWith('/')) return CONFLUENCE_BASE_URL + webui;
   return CONFLUENCE_BASE_URL + '/pages/' + encodeURIComponent(page.id);
 }
@@ -394,8 +395,7 @@ resolver.define('createReleaseSnapshot', async (req) => {
   }
 
   await kvs.set(id, snapshot, { keyPolicy: 'FAIL_IF_EXISTS' });
-  const publication = await kvs.get(snapshotPublicationKey(id));
-  return { snapshot, publication: publication ?? null };
+  return { snapshot };
 });
 
 resolver.define('getReleaseSnapshots', async (req) => {
@@ -437,6 +437,7 @@ resolver.define('deleteReleaseSnapshot', async (req) => {
   const snapshot = await kvs.get(id);
   if (!snapshot) throw new Error('Release Snapshot not found.');
 
+  await kvs.delete(snapshotPublicationKey(id));
   await kvs.delete(id);
   return { id, deleted: true };
 });
@@ -454,7 +455,8 @@ resolver.define('getReleaseSnapshot', async (req) => {
 
   const snapshot = await kvs.get(id);
   if (!snapshot) throw new Error('Release Snapshot not found.');
-  return { snapshot };
+  const publication = await kvs.get(snapshotPublicationKey(id));
+  return { snapshot, publication: publication ?? null };
 });
 
 
