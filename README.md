@@ -289,7 +289,8 @@ Never place credentials in source code or commit \`.env\` files.
 | \`tests/scripts/report-junit-to-jira.mjs\` | JUnit parsing and Jira/Forge reporting |
 | \`.github/workflows/\` | CI, execution, configuration and publication workflows |
 | \`qa-crud-lab-test-history/\` | Atlassian Forge app |
-| \`docs/architecture/Confluence_Release_Snapshot_Publishing.md\` | Snapshot-based Confluence publishing design and operation |\n| \`PROJECT_PLAN_AND_ROADMAP.md\` | Project decisions, history and next milestones |
+| \`docs/architecture/Confluence_Release_Snapshot_Publishing.md\` | Snapshot-based Confluence publishing design and operation |
+| \`PROJECT_PLAN_AND_ROADMAP.md\` | Project decisions, history and next milestones |
 
 ## Current status and next milestone
 
