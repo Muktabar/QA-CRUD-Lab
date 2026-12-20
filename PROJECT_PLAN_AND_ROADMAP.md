@@ -318,7 +318,16 @@ The **Release Management** parent page is confirmed as \`VIEW_RESTRICTED\`; the 
 - Snapshot reference.
 - Links to Jira Live Readiness, readiness HTML report, Playwright report and GitHub Actions run evidence.
 
-#### Current implementation status\n\n- Added the Forge Confluence API dependency and page-specific read/write scopes on branch \`feature/confluence-release-snapshot-publishing\`.\n- Added a manual snapshot publishing resolver using the current Jira user's Confluence identity.\n- Added child-page generation under Release Management, separate publication metadata in Forge KVS, and same-page version updates on republish.\n- Added Publish / Update and Open Confluence release page actions to snapshot details.\n- Added \`docs/architecture/Confluence_Release_Snapshot_Publishing.md\`.\n- **Not yet deployed or verified in the development Forge installation.** The app must be deployed and its installation upgraded to grant the new scopes before end-to-end testing.\n\n#### MVP implementation boundaries
+#### Current implementation status
+
+- Added the Forge Confluence API dependency and page-specific read/write scopes on branch \`feature/confluence-release-snapshot-publishing\`.
+- Added a manual snapshot publishing resolver using the current Jira user's Confluence identity.
+- Added child-page generation under Release Management, separate publication metadata in Forge KVS, and same-page version updates on republish.
+- Added Publish / Update and Open Confluence release page actions to snapshot details.
+- Added \`docs/architecture/Confluence_Release_Snapshot_Publishing.md\`.
+- **Not yet deployed or verified in the development Forge installation.** The app must be deployed and its installation upgraded to grant the new scopes before end-to-end testing.
+
+#### MVP implementation boundaries
 
 - Configure the destination Confluence space and parent page.
 - Add the manual publish action to snapshot details.
