@@ -32,15 +32,15 @@ Publishing is manual. New test executions and changes to Live Readiness do not a
 
 The generated page contains:
 
-- Release name, readiness verdict, snapshot ID, capture time and creator.
+- Release name, readiness verdict, snapshot ID and capture time.
 - Captured quality counts and evidence freshness threshold.
 - Latest eligible workflow, branch, commit and available GitHub Actions / Playwright links.
 - Captured Test Case evidence, result, execution timestamp, layer and scope.
 - Linked Jira Bugs.
 - Captured exception reasons and metadata.
-- A statement that the page represents a point-in-time snapshot and does not recalculate readiness.
+- A link back to the Jira project / Live Readiness entry point.\n- A statement that the page represents a point-in-time snapshot and does not recalculate readiness.
 
-Dynamic text is HTML-escaped. Evidence links are restricted to HTTPS URLs. Jira issue links are generated from validated issue keys and the known Jira site.
+Dynamic text is HTML-escaped. Evidence links are restricted to the approved GitHub Actions and GitHub Pages hosts. The public readiness HTML report is not embedded automatically; its sanitization must be approved separately before adding a public link. Jira issue links are generated from validated issue keys and the known Jira site.
 
 ## Implementation
 
