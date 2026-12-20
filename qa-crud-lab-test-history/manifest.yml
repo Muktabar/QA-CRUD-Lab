@@ -1,7 +1,7 @@
 modules:
   macro:
     - key: confluence-release-dash
-      resource: release-dashboard-resource
+      resource: release-dashboard
       resolver:
         function: resolver
       render: native
@@ -61,7 +61,7 @@ modules:
       handler: jira-test-history.ingest
 
 resources:
-  - key: release-dashboard-resource
+  - key: release-dashboard
     path: src/frontend/confluence-release-dashboard/index.jsx
   - key: test-history-resource
     path: src/frontend/test-history-resource
