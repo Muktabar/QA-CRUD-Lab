@@ -280,8 +280,21 @@ async function confluenceRequest(path, method, body) {
   let data = {};
   try { data = raw ? JSON.parse(raw) : {}; } catch { /* retain status-only error */ }
   if (!response.ok) {
-    console.error('Confluence API request failed:', method, path, response.status);
-    throw new Error('Confluence publishing failed (HTTP ' + response.status + '). Check your Confluence access and the Forge app permissions.');
+    const errorDetails = {
+      status: response.status,
+      method,
+      path: String(path),
+      message: typeof data.message === 'string' ? data.message : undefined,
+      errors: Array.isArray(data.errors) ? data.errors : undefined,
+      error: typeof data.error === 'string' ? data.error : undefined,
+    };
+    console.error('Confluence API request failed:', JSON.stringify(errorDetails));
+    const detail = errorDetails.message || errorDetails.error ||
+      (errorDetails.errors ? JSON.stringify(errorDetails.errors) : '');
+    throw new Error(
+      'Confluence publishing failed (HTTP ' + response.status + ')' +
+      (detail ? ': ' + detail : '. Check Confluence access and Forge app permissions.')
+    );
   }
   return data;
 }
