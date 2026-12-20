@@ -296,10 +296,10 @@ The project should now converge on a finished, understandable portfolio rather t
 ### Priority 3 — Finish Confluence release-summary publishing
 
 Confluence is the final planned MVP integration. The setup work already completed:
-- Created the Confluence space **QA-CRUD-Lab** (intended key: \`QACR\`).
+- Created the Confluence space **QA-CRUD-Lab** (actual space key: \`QACRUDLab\`).
 - Created and published the parent page **Release Management**.
 
-The page's general-access setting still needs explicit confirmation before publishing real project data. Keep the space/page restricted to intended users unless public access is deliberately approved.
+The **Release Management** parent page is confirmed as \`VIEW_RESTRICTED\`; the creator has an explicit edit grant. Space-level permissions still need separate confirmation. Keep release pages restricted to intended users.
 
 #### Agreed architecture
 
@@ -318,7 +318,7 @@ The page's general-access setting still needs explicit confirmation before publi
 - Snapshot reference.
 - Links to Jira Live Readiness, readiness HTML report, Playwright report and GitHub Actions run evidence.
 
-#### MVP implementation boundaries
+#### Current implementation status\n\n- Added the Forge Confluence API dependency and page-specific read/write scopes on branch \`feature/confluence-release-snapshot-publishing\`.\n- Added a manual snapshot publishing resolver using the current Jira user's Confluence identity.\n- Added child-page generation under Release Management, separate publication metadata in Forge KVS, and same-page version updates on republish.\n- Added Publish / Update and Open Confluence release page actions to snapshot details.\n- Added \`docs/architecture/Confluence_Release_Snapshot_Publishing.md\`.\n- **Not yet deployed or verified in the development Forge installation.** The app must be deployed and its installation upgraded to grant the new scopes before end-to-end testing.\n\n#### MVP implementation boundaries
 
 - Configure the destination Confluence space and parent page.
 - Add the manual publish action to snapshot details.
