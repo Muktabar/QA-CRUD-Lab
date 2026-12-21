@@ -18,6 +18,8 @@ QA-CRUD-Lab is an Employee Management application and an end-to-end demonstratio
 
 | Resource | What it demonstrates |
 |---|---|
+| [Live application — Production](https://qa-crud-lab.vercel.app/) | Open the deployed Employee Management application |
+| [Live application — TEST](https://qa-crud-lab-test.vercel.app/) | Open the TEST environment used for functional automation |
 | [Live Readiness HTML report](https://muktabar.github.io/QA-CRUD-Lab/readiness/live-readiness.html) | A published, report-style view of readiness evidence |
 | [Readiness report archive](https://muktabar.github.io/QA-CRUD-Lab/readiness/history/index.html) | Historical published readiness reports |
 | [Playwright report publication workflow](https://github.com/Muktabar/QA-CRUD-Lab/actions/workflows/publish-playwright-pages.yml) | Publication runs and per-run report evidence |
@@ -25,7 +27,7 @@ QA-CRUD-Lab is an Employee Management application and an end-to-end demonstratio
 | [Test case specifications](docs/test-cases/) | Designed coverage by test layer |
 | [Playwright tests](tests/) | Executable UI, API, database and E2E tests |
 | [GitHub Actions workflows](.github/workflows/) | CI orchestration, suite execution and report publication |
-| [Project plan and roadmap](PROJECT_PLAN_AND_ROADMAP.md) | Decisions, completed milestones and remaining work |
+| [Project plan and roadmap](PROJECT_PLAN_AND_ROADMAP.md) | Decisions, completed milestones and next milestones |
 
 > **Access note:** Jira and the Forge app are connected to a private Jira Cloud project and may require authorized access. Public GitHub Pages links are public. Only sanitized, approved demonstration data should be published there; never publish private Jira content, credentials, personal data or production information.
 
@@ -298,6 +300,7 @@ Playwright reports are published from supported main-branch TEST Smoke, TEST Reg
 
 | Environment | Component | Endpoint |
 |---|---|---|
+| Production | Frontend | [qa-crud-lab.vercel.app](https://qa-crud-lab.vercel.app/) |
 | TEST | Frontend | [qa-crud-lab-test.vercel.app](https://qa-crud-lab-test.vercel.app/) |
 | TEST | API | [qa-crud-lab-api-test.onrender.com](https://qa-crud-lab-api-test.onrender.com) |
 | Production | API | [qa-crud-lab-api.onrender.com](https://qa-crud-lab-api.onrender.com) |
