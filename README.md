@@ -50,6 +50,11 @@ The screenshots are stored as original WebP files in [`docs/images/`](docs/image
 - [Confluence — QA Release Dashboard](docs/images/confluence-release-dashboard.webp)
 - [Confluence — Release Snapshot page](docs/images/confluence-release-snapshot.webp)
 
+### Live applications
+
+- [Live application — Production](https://qa-crud-lab.vercel.app/)
+- [Live application — TEST](https://qa-crud-lab-test.vercel.app/)
+
 ## What this project demonstrates
 
 - **Requirements-driven QA:** stable IDs connect requirements, test specifications, Playwright tests and Jira Test Cases.
