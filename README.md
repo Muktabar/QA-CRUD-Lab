@@ -19,7 +19,7 @@ QA-CRUD-Lab is an Employee Management application and an end-to-end demonstratio
 | Resource | What it demonstrates |
 |---|---|
 | [Live Readiness HTML report](https://muktabar.github.io/QA-CRUD-Lab/readiness/live-readiness.html) | A published, report-style view of readiness evidence |
-| [Readiness report archive](https://muktabar.github.io/QA-CRUD-Lab/readiness/history/) | Historical published readiness reports |
+| [Readiness report archive](https://muktabar.github.io/QA-CRUD-Lab/readiness/history/index.html) | Historical published readiness reports |
 | [Playwright report publication workflow](https://github.com/Muktabar/QA-CRUD-Lab/actions/workflows/publish-playwright-pages.yml) | Publication runs and per-run report evidence |
 | [Requirements](docs/requirements/) | Application requirements and traceability baseline |
 | [Test case specifications](docs/test-cases/) | Designed coverage by test layer |
@@ -45,8 +45,8 @@ The screenshots are stored as original WebP files in [`docs/images/`](docs/image
 
 ### Confluence
 
-- [Confluence — Release Snapshot page](docs/images/confluence-release-snapshot.webp)
 - [Confluence — QA Release Dashboard](docs/images/confluence-release-dashboard.webp)
+- [Confluence — Release Snapshot page](docs/images/confluence-release-snapshot.webp)
 
 ## What this project demonstrates
 
